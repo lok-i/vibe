@@ -6,11 +6,11 @@ readme = "readme.md"
 # Python 3.12 supports the published warp-optix wheels.
 requires-python = ">=3.12,<3.13"
 license = "BSD-3-Clause"
-license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
+license-files = ["LICENSE", "LICENSES/*", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Lokesh Krishna", email = "lkrajan@usc.edu" }]
 dependencies = [
     # Simulator source checkouts and the reviewed mjlab patch are owned by deps.lock.
-    "mjlab==1.6.0+vibe.20261126",
+    "mjlab==1.6.0+orcs.20261128",
     "mujoco-core[rendering]==4.0.1",
     "mujoco-warp==4.0.1",
     "warp-lang==1.19.0",

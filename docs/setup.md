@@ -6,7 +6,7 @@ bash scripts/setup/sync_deps.sh --deploy     # + onnxruntime, for export-agent
 bash scripts/setup/sync_deps.sh --deploy --optix  # optional RTX backend + export
 source .venv/bin/activate                   # for train/play/export commands
 bash scripts/setup/sync_data.sh [MODE...]    # data rows + staged terrain: all | inhouse | omre | grail
-bash scripts/setup/sync_deps.sh --check      # source SHAs, patch, editable origins, package compatibility
+bash scripts/setup/sync_deps.sh --check      # source SHAs, patches, editable origins, locked packages
 bash scripts/setup/sync_data.sh --check      # locked data checkout pins, no downloads
 ```
 
@@ -39,16 +39,17 @@ rsl_rl ──► mocke ──► orcs ──► vibe       one direction; a term
 `deps.lock` pins each at a SHA; bump = edit `sha`, re-run the sync. One venv holds one
 editable install per package, so vibe's lock wins over orcs's; `orcs.core.deps` prints the
 live-vs-validated diff at import. Simulator sources also live in `deps.lock`:
-pinned mjlab main plus ORCS's reviewed compatibility patch, and an immutable
+pinned mjlab main plus ORCS's core and ViBe's renderer patches, and an immutable
 mujoco-warp main snapshot. See [the simulator guide](simulator-upgrade.md).
 `sync_deps.sh` passes all editables and requested extras to one uv resolution,
 ignoring dependency-owned uv sources. `requirements.lock` freezes the tested
 registry dependencies, including optional export/OptiX packages; constraints
-do not install unused extras. Python provisioning is pinned to 3.12.12.
+do not install unused extras. ORCS's standalone constraints are not consumed.
+Python provisioning is pinned to 3.12.12.
 Do not independently install extras or
 run `uv sync` inside dependencies: that can replace the rsl_rl fork.
 
-The released ViBe 0.1.2 uses ORCS v0.1.1. This candidate retains ViBe's existing
+The released ViBe 0.1.2 uses ORCS v0.1.1. This candidate uses ORCS's upgrade branch and retains ViBe's existing
 asset and motion-data pins; its ORCS code changes are on `feat/mjlab-upgrade`.
 ORCS's newer EgoHTR data is not required by the ViBe tasks; advancing the shared
 motion-data pin would also add demonstrations to Uolm's training roster.

@@ -1,33 +1,45 @@
 """Configuration, comparison and overflow contracts; rollout checks are separate."""
 
-from dataclasses import asdict
 from types import SimpleNamespace
 
-import mjlab
 import mujoco_warp as mjwarp
 import pytest
 import torch
 import tyro
-from mjlab.scripts.play import PlayConfig
-from mjlab.sim import SimulationCfg
 
 from vibe.core.reproducibility import BufferMonitor, digest, first_difference
 
 
-def test_determinism_cli_and_serialized_config():
-    cfg = tyro.cli(PlayConfig, args=["--env.sim.deterministic", "True", "--env.seed", "42"],
-                   config=mjlab.TYRO_FLAGS)
-    assert cfg.env.sim.deterministic is True
-    assert cfg.env.seed == 42
-    assert SimulationCfg().deterministic is False
-    sim = SimulationCfg(deterministic=True)
-    assert asdict(sim)["deterministic"] is True
-    opt = object.__new__(mjwarp.Option)
-    sim.apply_wp_opt(opt)
-    assert opt.deterministic == mjwarp.DeterminismType.ALL
-    assert opt.warn_overflow == mjwarp.OverflowType.ALL
-    SimulationCfg().apply_wp_opt(opt)
-    assert opt.deterministic == mjwarp.DeterminismType.NONE
+@pytest.mark.parametrize("factory", [False, True])
+@pytest.mark.parametrize("override", [None, False, True])
+def test_initial_play_preserves_factory_or_explicit_sim_flags(monkeypatch, factory, override):
+    import mjlab
+    import mjlab.scripts.play as play
+    from mjlab.sim import SimulationCfg
+
+    env = SimpleNamespace(sim=SimulationCfg(deterministic=factory,
+                                          warn_solver_iterations=factory), seed=42)
+    args = ["--agent", "initial", "--device", "cpu"]
+    if override is not None:
+        args += ["--env.sim.deterministic", str(override),
+                 "--env.sim.warn-solver-iterations", str(override)]
+    cfg = tyro.cli(play.PlayConfig, args=args, config=mjlab.TYRO_FLAGS)
+
+    class BeforeEnvironment(Exception):
+        pass
+
+    def stop(_):
+        raise BeforeEnvironment
+
+    monkeypatch.setattr(play, "configure_torch_backends", lambda: None)
+    monkeypatch.setattr(play, "load_env_cfg", lambda *a, **k: env)
+    monkeypatch.setattr(play, "load_rl_cfg", stop)
+    with pytest.raises(BeforeEnvironment):
+        play.run_play("Vibe-Repose-BigCubeFloor-ImgFeat-Ext", cfg)
+    expected = factory if override is None else override
+    assert env.sim.deterministic is expected
+    assert env.sim.warn_solver_iterations is expected
+    assert env.seed == 42
 
 
 def test_bit_comparison_detects_perturbation_and_signed_zero():
@@ -59,20 +71,3 @@ def test_buffer_monitor_checks_aggregate_contacts_and_each_world():
     sim.data.overflow[1] = 1
     with pytest.raises(RuntimeError, match="overflow"):
         monitor.sample()
-
-
-def test_preserved_velocity_rewards_use_world_frame():
-    from mjlab.tasks.tracking.mdp import rewards
-
-    command = SimpleNamespace(
-        cfg=SimpleNamespace(body_names=("pelvis",)),
-        body_lin_vel_w=torch.tensor([[[1.0, 0.0, 0.0]]]),
-        robot_body_lin_vel_w=torch.tensor([[[1.0, 0.0, 0.0]]]),
-        body_ang_vel_w=torch.tensor([[[0.0, 1.0, 0.0]]]),
-        robot_body_ang_vel_w=torch.tensor([[[0.0, 1.0, 0.0]]]),
-        # No anchor-yaw/relative-velocity attributes: the old contract never reads them.
-    )
-    env = SimpleNamespace(command_manager=SimpleNamespace(get_term=lambda _: command))
-    for fn in (rewards.motion_global_body_linear_velocity_error_exp,
-               rewards.motion_global_body_angular_velocity_error_exp):
-        torch.testing.assert_close(fn(env, "motion", 1.0), torch.ones(1))

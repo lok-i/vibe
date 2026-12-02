@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 import torch
-from mjlab.entity.data import EntityData
 from mjlab.scene import Scene
 from mjlab.tasks.registry import load_env_cfg
 
@@ -86,17 +85,3 @@ def test_native_camera_dr_targets_subset_without_accumulating():
         torch.testing.assert_close(value[1], defaults[field])
         other = [i for i in range(model.ncam) if i != cid]
         torch.testing.assert_close(value[:, other], defaults[field][other].expand(3, -1, -1))
-
-
-@pytest.mark.parametrize("kind", ["geom", "site"])
-def test_pose_api_reads_scalar_first_quaternions(kind):
-    half = 2.0 ** -0.5
-    positions = torch.tensor([[[1.0, 2.0, 3.0]]])
-    # 90 degrees about Z, in MuJoCo's wxyz convention; no matrix field exists.
-    rotations = torch.tensor([[[half, 0.0, 0.0, half]]])
-    entity = SimpleNamespace(
-        indexing=SimpleNamespace(**{f"{kind}_ids": torch.tensor([0])}),
-        data=SimpleNamespace(**{f"{kind}_xpos": positions, f"{kind}_xquat": rotations}),
-    )
-    pose = getattr(EntityData, f"{kind}_pose_w").fget(entity)
-    torch.testing.assert_close(pose, torch.tensor([[[1.0, 2.0, 3.0, half, 0.0, 0.0, half]]]))

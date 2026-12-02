@@ -1,15 +1,14 @@
 # Simulator candidate
 
-`feat/mjlab-upgrade` is a review candidate. Both ViBe and ORCS dependency commits
-are available on their corresponding remote branches. No full training result
-or measured training speedup is established by the smoke checks.
+`feat/mjlab-upgrade` is a review candidate. Source revisions and package versions
+are recorded separately below. Smoke checks do not establish training parity.
 
 ## Source and installation
 
 | Component | Candidate |
 |---|---|
 | Python | 3.12.12 |
-| mjlab | main `d872bfd2b048da657345c07669172fa284b38abf` plus ORCS's reviewed patch (`1.6.0+vibe.20261126`) |
+| mjlab | main `d872bfd2b048da657345c07669172fa284b38abf` plus the ORCS core and ViBe rendering patches (`1.6.0+orcs.20261128`) |
 | MuJoCo | `mujoco-core[rendering]==4.0.1` |
 | mujoco-warp | main snapshot `8f5b9f116bb26ee2f629ce483511f50849ca3df3`, reporting 4.0.1 |
 | Warp | 1.19.0 |
@@ -19,11 +18,12 @@ or measured training speedup is established by the smoke checks.
 
 The main snapshot includes [OptiX support](https://github.com/google-deepmind/mujoco_warp/pull/1784).
 Its version string alone does not identify that code: `deps.lock` owns the SHA.
-The mjlab patch adapts geometry/site poses to the backend's `wxyz` quaternions,
-camera backend selection, graph capture boundaries, viewer transforms and
-dependency metadata. ORCS owns the patch; ViBe references it through its lock.
+ORCS's `mjlab_core.patch` adapts geometry/site poses to the backend's `wxyz`
+quaternions, viewer transforms and shared simulator contracts. ViBe's lock applies
+it before `patches/mjlab_rendering.patch`, which owns camera backend selection,
+OptiX graph-capture boundaries and scene-bound forwarding.
 
-ORCS also carries `patches/mujoco-warp-optix.patch`: it exposes a rendering-only
+ViBe also carries `patches/mujoco_warp_optix.patch`: it exposes a rendering-only
 world extent so mjlab can include its translated environment origins in OptiX's
 world cells. The extent includes the largest origin coordinate plus MJWarp's
 usual local motion margin (`max(4 * model.stat.extent, 1)`). This leaves physics
@@ -41,9 +41,9 @@ bash scripts/setup/sync_data.sh
 ```
 
 Omit `--optix` for Warp only; omit `--deploy` if export is unnecessary. Code
-setup creates `.venv`, applies the exact source patch, and resolves all local
+setup creates `.venv`, applies the ordered source patches, and resolves all local
 editables and extras together. Re-running it verifies source revisions, patch
-contents, editable origins and dependency compatibility. It refuses unrelated
+contents, editable origins and locked package versions. It refuses unrelated
 active environments, wrong-version existing environments and unreviewed patch
 edits. Keep the old checkout/environment for comparison. `requirements.lock`
 freezes the tested Linux/Python 3.12.12 registry packages, including optional
@@ -64,7 +64,7 @@ manual event replay and cache behavior. Solver and reset fixes can still change
 trajectories; configuration preservation is not checkpoint parity.
 
 The installed copy of that document is at
-`dependencies/orcs/docs/g1-compatibility.md` in the prepared checkout.
+`dependencies/orcs/docs/g1_compatibility.md` in the prepared checkout.
 
 ## Deterministic execution
 

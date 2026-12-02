@@ -42,7 +42,8 @@
         "pip_install": true,
         "lfs": false,
         "patches": [
-            "dependencies/orcs/patches/mjlab-main.patch"
+            "dependencies/orcs/patches/mjlab_core.patch",
+            "patches/mjlab_rendering.patch"
         ]
     },
     "mujoco_warp": {
@@ -52,7 +53,7 @@
         "pip_install": true,
         "lfs": false,
         "patches": [
-            "dependencies/orcs/patches/mujoco-warp-optix.patch"
+            "patches/mujoco_warp_optix.patch"
         ]
     }
 }

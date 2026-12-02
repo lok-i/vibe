@@ -1,0 +1,176 @@
+diff --git a/docs/source/changelog.rst b/docs/source/changelog.rst
+index 6b9b7da..6e8656a 100644
+--- a/docs/source/changelog.rst
++++ b/docs/source/changelog.rst
+@@ -13,7 +13,8 @@ Consumer compatibility patch
+ - Preserve world-frame tracking velocity rewards under their saved-config names.
+ - Keep the consumer rsl-rl 5.4.1 fork and adapt pose consumers to the pinned
+   MuJoCo Warp main quaternion API.
+-- Warm up lazy sensor resources before CUDA graph capture.
++- Select Warp/OptiX cameras explicitly; keep OptiX sensing outside capture and
++  warm up lazy renderer resources before capture.
+ 
+ Added
+ ^^^^^
+diff --git a/src/mjlab/scene/scene.py b/src/mjlab/scene/scene.py
+index ce79db5..5566c22 100644
+--- a/src/mjlab/scene/scene.py
++++ b/src/mjlab/scene/scene.py
+@@ -197,6 +197,7 @@ class Scene:
+         camera_sensors=camera_sensors,
+         raycast_sensors=raycast_sensors,
+         device=self._device,
++        env_origins=self.env_origins,
+       )
+ 
+   def reset(self, env_ids: torch.Tensor | slice | None = None) -> None:
+diff --git a/src/mjlab/sensor/camera_sensor.py b/src/mjlab/sensor/camera_sensor.py
+index 93b9f35..9cc40c9 100644
+--- a/src/mjlab/sensor/camera_sensor.py
++++ b/src/mjlab/sensor/camera_sensor.py
+@@ -75,6 +75,9 @@ class CameraSensorCfg(SensorCfg):
+   """Data types to capture: any combination of "rgb", "depth",
+   and "segmentation"."""
+ 
++  backend: Literal["warp", "optix"] = "warp"
++  """Batch renderer. OptiX requires warp-optix and cannot share raycast sensors."""
++
+   use_textures: bool = True
+   """Whether to use textures in rendering."""
+ 
+@@ -94,6 +97,8 @@ class CameraSensorCfg(SensorCfg):
+   """
+ 
+   def __post_init__(self) -> None:
++    if self.backend not in ("warp", "optix"):
++      raise ValueError(f"Unknown camera backend: {self.backend}")
+     valid = {"rgb", "depth", "segmentation"}
+     invalid = {dt for dt in self.data_types if dt not in valid}
+     if invalid:
+diff --git a/src/mjlab/sensor/sensor_context.py b/src/mjlab/sensor/sensor_context.py
+index 1bc2d6a..6e3bfd8 100644
+--- a/src/mjlab/sensor/sensor_context.py
++++ b/src/mjlab/sensor/sensor_context.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ import warnings
+ from collections.abc import Sequence
++from importlib import import_module
+ from typing import TYPE_CHECKING
+ 
+ import mujoco
+@@ -52,9 +53,11 @@ class SensorContext:
+     camera_sensors: list[CameraSensor],
+     raycast_sensors: Sequence[RayCastSensor],
+     device: str,
++    env_origins: torch.Tensor | None = None,
+   ):
+     self._model = model
+     self._data = data
++    self._env_origins = env_origins
+     self.wp_device = wp.get_device(device)
+ 
+     # Sort camera sensors by camera index for consistent ordering.
+@@ -97,6 +100,11 @@ class SensorContext:
+   def render_context(self) -> mjwarp.RenderContext:
+     return self._ctx
+ 
++  @property
++  def supports_cuda_graph(self) -> bool:
++    """OptiX launches and acceleration-structure updates cannot be captured."""
++    return self._ctx.backend == "warp"
++
+   def recreate(
+     self,
+     mj_model: mujoco.MjModel,
+@@ -235,6 +243,8 @@ class SensorContext:
+     ref = self.camera_sensors[0].cfg
+     for s in self.camera_sensors[1:]:
+       cfg = s.cfg
++      if cfg.backend != ref.backend:
++        raise ValueError("All camera sensors must share the same backend.")
+       if cfg.use_textures != ref.use_textures:
+         raise ValueError(
+           "All camera sensors must share the same use_textures "
+@@ -275,6 +285,24 @@ class SensorContext:
+ 
+     if self.camera_sensors:
+       ref_cfg = self.camera_sensors[0].cfg
++      backend = ref_cfg.backend
++      if backend == "optix" and self.raycast_sensors:
++        raise ValueError(
++          "OptiX cameras cannot share a context with raycast sensors; "
++          "use backend='warp' (required for ViBe PerLoco)."
++        )
++      if backend == "optix":
++        # MJWarp catches ImportError and reports the package as absent, including
++        # when it is installed but the driver rejects the OptiX ABI. Surface the
++        # actual failure instead of silently rendering with Warp.
++        try:
++          import_module("warp_optix")
++        except (ImportError, RuntimeError) as exc:
++          raise RuntimeError(
++            f"OptiX initialization failed: {exc}. The pinned warp-optix 0.3.0 "
++            "requires Python 3.12 and NVIDIA R590 or newer. "
++            "Install the optional package with setup --optix, or select warp."
++          ) from exc
+       use_textures = ref_cfg.use_textures
+       use_shadows = ref_cfg.use_shadows
+       cam_geom_groups = set(ref_cfg.enabled_geom_groups)
+@@ -310,14 +338,26 @@ class SensorContext:
+         render_seg.append("segmentation" in s.cfg.data_types)
+     else:
+       # Raycasts-only: need BVH but no camera rendering.
++      backend = "warp"
+       use_textures = False
+       use_shadows = False
+       enabled_geom_groups = sorted(raycast_geom_groups)
+       cam_active = [False] * ncam
+ 
++    # MJWarp packs worlds into separate OptiX cells. mjlab's terrain origins
++    # translate simulation coordinates, so reserve their span as well as the
++    # usual local motion margin. Changing MjModel.stat.extent here would also
++    # alter camera clipping and the physics model; pass a rendering-only bound.
++    optix_world_extent = None
++    if backend == "optix" and self._env_origins is not None:
++      origin_span = float(self._env_origins.abs().max().item())
++      optix_world_extent = origin_span + max(4.0 * mj_model.stat.extent, 1.0)
++
+     with wp.ScopedDevice(self.wp_device):
+       self._ctx = mjwarp.create_render_context(
+         mjm=mj_model,
++        backend=backend,
++        optix_world_extent=optix_world_extent,
+         deterministic=bool(self._model.opt.deterministic),
+         nworld=self._data.nworld,
+         cam_res=cam_res,
+@@ -333,6 +373,14 @@ class SensorContext:
+         background_color=(0.0, 0.0, 0.0, 1.0),
+       )
+ 
++    if self._ctx.backend != backend:
++      raise RuntimeError(
++        f"Requested camera backend {backend!r}, got {self._ctx.backend!r}. "
++        "OptiX needs Python 3.12, warp-optix and a supported NVIDIA GPU/driver. "
++        "Run the project setup script with --optix."
++      )
++    print(f"[INFO] Sensor renderer: {self._ctx.backend}")
++
+     # Cache address arrays from the render context. An adr value of -1 means that data
+     # type is not enabled for that camera.
+     if self.camera_sensors:
+diff --git a/src/mjlab/sim/sim.py b/src/mjlab/sim/sim.py
+index 43e61df..7ec3c49 100644
+--- a/src/mjlab/sim/sim.py
++++ b/src/mjlab/sim/sim.py
+@@ -404,7 +404,9 @@ class Simulation:
+         with wp.ScopedCapture() as capture:
+           mjwarp.reset_data(self.wp_model, self.wp_data, reset=self._reset_mask_wp)
+         self.reset_graph = capture.graph
+-        if self._sensor_context is not None:
++        if (
++          self._sensor_context is not None and self._sensor_context.supports_cuda_graph
++        ):
+           with wp.ScopedCapture() as capture:
+             self._sense_kernel()
+           self.sense_graph = capture.graph

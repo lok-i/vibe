@@ -3,6 +3,15 @@
 The BSD-3-Clause license at the repository root applies only to original VIBE
 material. Third-party material retains its upstream terms.
 
+## Modified simulator sources
+
+`patches/mjlab_rendering.patch` modifies mjlab camera integration. Copyright
+2025 The mjlab Developers; [Apache-2.0](LICENSES/mjlab-Apache-2.0.txt).
+`patches/mujoco_warp_optix.patch` modifies MuJoCo Warp's OptiX world bounds.
+Copyright 2026 The Newton Developers;
+[Apache-2.0](LICENSES/mujoco-warp-Apache-2.0.txt).
+The changes are described in [patches/README.md](patches/README.md).
+
 ## Frozen vision backbones
 
 VIBE trains no vision backbone. Every encoder is loaded frozen and is

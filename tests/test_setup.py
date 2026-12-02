@@ -8,6 +8,8 @@ import subprocess
 import tomllib
 from pathlib import Path
 
+from packaging.requirements import Requirement
+
 REPO = Path(__file__).resolve().parents[1]
 SETUP = REPO / "scripts/setup"
 
@@ -31,10 +33,13 @@ def test_simulator_sources_and_manifests_agree() -> None:
     assert lock["mjlab"]["patches"]
     manifests = [tomllib.loads((root / "pyproject.toml").read_text())["project"]
                  for root in (REPO, REPO / "dependencies/orcs")]
-    for prefix in ("mjlab==", "mujoco-core[rendering]==", "mujoco-warp==", "warp-lang=="):
-        requirements = [{r for r in m["dependencies"] if r.startswith(prefix)}
-                        for m in manifests]
-        assert requirements[0] and requirements[0] == requirements[1]
+    requirements = [{r.name: r for r in map(Requirement, m["dependencies"])}
+                    for m in manifests]
+    for name in ("mjlab", "mujoco-core", "mujoco-warp", "warp-lang"):
+        # ViBe owns exact selections; ORCS declares the API range it accepts.
+        selected, = requirements[0][name].specifier
+        assert selected.operator == "=="
+        assert selected.version in requirements[1][name].specifier
     constraints = set((REPO / "requirements.lock").read_text().splitlines())
     for requirement in manifests[0]["dependencies"]:
         if "==" in requirement and not requirement.startswith(("mjlab==", "mujoco-warp==")):
