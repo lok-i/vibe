@@ -11,7 +11,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 SETUP = REPO / "scripts/setup"
-ORCS_SHA = "cbdfb604c93c05df328b9d8f3eee9d2b53bf7540"
+ORCS_SHA = "d9ac1424e42cad6d777f866ade30bea5c3f020fc"  # v0.1.1 + mjviser pin
 
 
 def test_setup_scripts_parse() -> None:
@@ -24,7 +24,7 @@ def test_setup_scripts_parse() -> None:
         subprocess.run(["bash", "-n", str(SETUP / name)], check=True)
 
 
-def test_orcs_pin_is_v011_release() -> None:
+def test_orcs_pin_is_v011_hotfix() -> None:
     lock = json.loads((REPO / "deps.lock").read_text())
     assert lock["orcs"]["sha"] == ORCS_SHA
     assert lock["orcs"]["pip_install"] is True
