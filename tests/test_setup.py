@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import tomllib
+from importlib import metadata
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -33,6 +34,19 @@ def test_orcs_pin_is_v011_release() -> None:
 def test_vibe_installs_orcs_grail_staging_dependency() -> None:
     project = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]
     assert "joblib" in project["dependencies"]
+
+
+def test_viewer_pin_keeps_one_mujoco() -> None:
+    """An uncapped mjviser installs `mujoco-core` 4.x over the pinned `mujoco`."""
+    import mujoco
+    import pytest
+
+    project = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]
+    pins = dict(r.split("==") for r in project["dependencies"] if "==" in r)
+    assert pins["mjviser"] == metadata.version("mjviser") == "0.0.14"
+    assert mujoco.__version__ == pins["mujoco"]
+    with pytest.raises(metadata.PackageNotFoundError):
+        metadata.distribution("mujoco-core")
 
 
 def test_setup_requires_vibes_active_local_venv() -> None:

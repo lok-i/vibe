@@ -100,8 +100,9 @@ missing data into a `SKIP_REASON` entry instead of an exception.
 - **`import mjlab` BEFORE `import orcs`, in every script.** mjlab's entry-point scan runs at
   the end of its `__init__`; entered from orcs, it asks for vibe before orcs has finished, and
   every `Vibe-*` task fails to register with only a warning.
-- **The play-script patches are ONE global, and vibe patches last.** The multi-clip sentinel
-  must exempt the union of cfgs, taken from `orcs.MULTI_CLIP_CFGS`, never respelled. The
+- **The play-script patches are ONE global, and ORCS installs its own first.** ORCS owns the
+  multi-clip sentinel, `--agent initial`, the mesh-warning filter and the viser theme;
+  `_mjlab_compat` imports `orcs.registration` before wrapping play. The
   `--agent` choices are the parent's Literal UNION vibe's (`get_args`), never respelled.
   `release` routes by manifest: vibe's tasks via `vibe.release`, the rest to orcs.
 - **A camera on a variant scene aliased every entity to body -1** (`_patch_variant_scene_indexing`):

@@ -1,6 +1,6 @@
 [project]
 name = "vibe"
-version = "0.1.2"
+version = "0.1.3"
 description = "Visual Behavior adaptation — vision-only whole-body control for humanoids"
 readme = "readme.md"
 # 3.11, not 3.10: vibe hard-imports orcs, and orcs needs `tomllib` from stdlib.
@@ -18,6 +18,9 @@ dependencies = [
     "mujoco==3.8.1",
     "mujoco-warp==3.8.1",
     "warp-lang==1.13.0",
+    # mjlab leaves its viewer uncapped (`mjviser>=0.0.14`); 0.0.17 needs `mujoco-core`
+    # 4.x, which installs into the same `mujoco` package as 3.8.1. 0.0.14 = validated.
+    "mjviser==0.0.14",
     # Capped, not just floored: rsl_rl's WandbLogWriter passes the legacy
     # `Settings(start_method=...)`, which 0.29 turned from a deprecation warning
     # into a hard pydantic `extra_forbidden`. mjlab asks only for >=0.22.3, so a
