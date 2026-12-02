@@ -34,8 +34,9 @@ Keep shared mechanics in ORCS and task-independent ViBe code in `src/vibe/core`.
 
 - Import `mjlab` before `orcs` in standalone scripts: mjlab's entry-point scan
   can otherwise re-enter partially initialized packages and skip ViBe tasks.
-- ViBe's mjlab patches stack after ORCS's. Preserve the union of
-  `orcs.MULTI_CLIP_CFGS` and the parent's `--agent` choices.
+- ORCS owns the shared mjlab patches (multi-clip gate, initial agent, warning
+  filter, viewer theme); ViBe wraps play after them. Preserve the union of the
+  parent's `--agent` choices.
 - Keep saved-config import paths working through re-exports and
   `core/_legacy_paths.py`; registration must not load a module twice.
 - Return copies of mutable configuration values. The critic stays privileged;

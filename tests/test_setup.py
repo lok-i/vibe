@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import tomllib
+from importlib import metadata
 from pathlib import Path
 
 from packaging.requirements import Requirement
@@ -49,6 +50,19 @@ def test_simulator_sources_and_manifests_agree() -> None:
 def test_vibe_installs_orcs_grail_staging_dependency() -> None:
     project = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]
     assert "joblib" in project["dependencies"]
+
+
+def test_viewer_pin_keeps_one_mujoco() -> None:
+    """The viewer pin must match the single installed MuJoCo distribution."""
+    import mujoco
+    import pytest
+
+    project = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]
+    pins = {r.name: r.specifier for r in map(Requirement, project["dependencies"])}
+    assert metadata.version("mjviser") in pins["mjviser"]
+    assert mujoco.__version__ in pins["mujoco-core"]
+    with pytest.raises(metadata.PackageNotFoundError):
+        metadata.distribution("mujoco")
 
 
 def test_sync_rejects_an_unrelated_active_environment(tmp_path) -> None:

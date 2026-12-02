@@ -49,8 +49,9 @@ Python provisioning is pinned to 3.12.12.
 Do not independently install extras or
 run `uv sync` inside dependencies: that can replace the rsl_rl fork.
 
-The released ViBe 0.1.2 uses ORCS v0.1.1. This candidate uses ORCS's upgrade branch and retains ViBe's existing
-asset and motion-data pins; its ORCS code changes are on `feat/mjlab-upgrade`.
+The released ViBe 0.1.3 uses ORCS v0.1.1 plus its `mjviser` pin (`d9ac142`). This candidate
+uses ORCS's upgrade branch and retains ViBe's existing asset and motion-data pins; its ORCS
+code changes are on `feat/mjlab-upgrade`.
 ORCS's newer EgoHTR data is not required by the ViBe tasks; advancing the shared
 motion-data pin would also add demonstrations to Uolm's training roster.
 The ORCS upgrade removes robot reset perturbations during play for Dodge and
@@ -64,6 +65,7 @@ Task randomness remains in play; use fixed seeds and clips for repeatable evalua
 | OptiX import reports `Unsupported ABI version` | OptiX 9.1 requires an R590+ driver | use Warp on this machine, or validate OptiX on a compatible host |
 | source patch check fails | dependency edits differ from the committed patch | inspect and preserve the edits before resyncing; setup will not overwrite them |
 | a model class is missing (`SonicWithAdapterModel`, `CrossAttentionExtractor`, …) | a later `pip install` re-resolved vibe, and mjlab's `rsl-rl-lib==5.2.0` pin replaced the fork | re-run `sync_deps.sh`; add extras through its flags (`--deploy`), never `pip install -e .[...]` |
+| `import mujoco` fails (`libmujoco.so…: cannot open shared object file`), or `uv pip list` shows both `mujoco` and `mujoco-core` | both MuJoCo distributions install into the same `mujoco` package; this stack uses `mujoco-core` 4.x with `mjviser` 0.0.17 | `rm -rf .venv`, then the install steps again; a re-sync cannot remove the extra files |
 | `--check` DRIFT before a sync | stale checkout | run the sync |
 | `--check` DRIFT that survives a sync | the pinned SHA is not on the remote | push the dependency first, then re-sync |
 | `fatal: error reading section header 'acknowledgments'` on a manual fetch | a hand-cloned HF worktree offers a `refs/remotes/origin/pr/N` the server cannot reach | `git -C <repo> update-ref -d refs/remotes/origin/pr/<N>` (the scripts already fetch with `negotiationAlgorithm=noop`) |

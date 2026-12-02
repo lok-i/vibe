@@ -1,6 +1,6 @@
 [project]
 name = "vibe"
-version = "0.1.2"
+version = "0.1.3"
 description = "Visual Behavior adaptation — vision-only whole-body control for humanoids"
 readme = "readme.md"
 # Python 3.12 supports the published warp-optix wheels.
@@ -14,6 +14,8 @@ dependencies = [
     "mujoco-core[rendering]==4.0.1",
     "mujoco-warp==4.0.1",
     "warp-lang==1.19.0",
+    # The viewer must match the one MuJoCo distribution: 0.0.17 = `mujoco-core` 4.x.
+    "mjviser==0.0.17",
     # Capped, not just floored: rsl_rl's WandbLogWriter passes the legacy
     # `Settings(start_method=...)`, which 0.29 turned from a deprecation warning
     # into a hard pydantic `extra_forbidden`. mjlab asks only for >=0.22.3, so a
