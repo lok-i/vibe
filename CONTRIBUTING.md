@@ -6,10 +6,13 @@
 
 ## Write for review
 
+- **Points over paragraphs. Tables for comparisons. Links for detail.**
 - Lead with the problem and resulting behavior. Describe the final change.
-- Use short bullets, concrete names and direct links. Use tables for comparisons.
-- State the release impact, breaking changes and any required migration.
-- Keep small PRs small: delete unused template sections and rows.
+- One verb-first line per bullet (Fixes, Adds, Removes); concrete names, direct links.
+- State the release impact; under Breaking Changes write **None** or the migration.
+- Keep small PRs small: delete empty template sections and rows.
+- Results: one recipe for both columns; name the `Z*` key ([metrics](docs/metrics.md)),
+  seeds and W&B runs; rank runs by reward against wall-clock, not FPS.
 - Report commands and observed results, including skipped checks and their limits.
 - Link larger evidence; keep development history and raw debug logs out of the description.
 
