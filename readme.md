@@ -69,7 +69,7 @@ setup instructions for the Unitree G1 live in [drcl-deploy/vibe_ws](https://gith
 
 ```bash
 ruff check src tests    # lint (also CI)
-pytest tests/           # contracts over the synced data; no GPU, ~7 s
+pytest tests/           # contracts over the synced data; no GPU, ~20 s
 ```
 
 ## tasks

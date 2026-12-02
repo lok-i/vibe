@@ -58,7 +58,7 @@ play  <task-id> --agent release --viewer native   # the lkrajan/vibe checkpoint 
 export-agent <task-id> --release                  # ONNX export + two-world check
 
 ruff check src tests [--fix]
-pytest tests/                                     # contracts, no GPU, no checkpoint, ~7 s
+pytest tests/                                     # contracts, no GPU, no checkpoint, ~20 s
 ```
 
 uv only, Python from `.python-version`. **`deps.lock` is the pin**: bump = edit `sha`, re-run
@@ -68,9 +68,10 @@ so **vibe's lock wins**; believe `orcs.core.deps`'s import-time drift line, abov
 `pip install -e .[extra]` after a sync: it re-resolves mjlab's `rsl-rl-lib==5.2.0` over the fork.
 
 `pytest tests/` tests CONTRACTS; a real run (`play`, `export-agent --check`) tests behavior.
-Five files: `test_release` (manifest, `--agent` union, release routing, export + clip paths),
-`test_dodge_cone_fast` (the released Dodge env), `test_export_cases`, `test_repose_scenes`,
-`test_vision_knobs`.
+Eight files: `test_release` (manifest, `--agent` union, release routing, export + clip paths),
+`test_mjlab_compat` (ORCS delegation, import order), `test_setup` (locks, pins, venv),
+`test_play_domain` (play strips reset noise), `test_dodge_cone_fast` (the released Dodge env),
+`test_export_cases`, `test_repose_scenes`, `test_vision_knobs`.
 
 ## Layout
 
