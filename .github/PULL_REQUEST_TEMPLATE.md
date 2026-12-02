@@ -1,22 +1,41 @@
-<!-- Follow CONTRIBUTING.md. Delete unused rows/sections and replace placeholders. -->
+<!-- Follow CONTRIBUTING.md. Delete empty sections; one line per bullet. -->
 
 ## Summary
 
-- <Problem solved and resulting behavior>
+<Problem → resulting behavior; headline result, if any.> Release impact: <none / patch / minor / major; version>.
 
-Release impact: <patch / minor / major / none; version if applicable>
+## 📊 Results
 
-## Changes
+| Metric ([keys](https://github.com/lok-i/vibe/blob/main/docs/metrics.md)) | Baseline | This PR | Runs |
+|---|---|---|---|
+| `Z<…>` | <mean ± std> | <mean ± std> | [base](<wandb>) · [new](<wandb>) |
 
-| Area | Change | Reference |
+Recipe: `<train command>` · <iterations> · <seeds> · <GPU>
+
+## 🐛 Bug Fixes
+
+* Fixes <…>
+
+## ✨ New Features
+
+* Adds <…>
+
+## 🔧 Improvements
+
+* Removes / Simplifies / Bumps <…>
+
+## 📝 Documentation
+
+* `<file>`: <change>
+
+## ⚠️ Breaking Changes
+
+None. <Or: the migration step.>
+
+## ✅ Validation
+
+| Check | Before | After |
 |---|---|---|
-| Dependencies | Repo: old SHA → new SHA | Upstream PR / commit |
-| Breaking changes | None, or required migration | Guide |
+| <command or scenario> | <result> | <result> |
 
-## Validation
-
-| Check | Result |
-|---|---|
-| Tests | Command · observed result |
-| Runtime | Scenario · observed result |
-| Not run | Check · reason |
+Not run: <check · reason>

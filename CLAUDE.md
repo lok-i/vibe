@@ -58,7 +58,7 @@ play  <task-id> --agent release --viewer native   # the lkrajan/vibe checkpoint 
 export-agent <task-id> --release                  # ONNX export + two-world check
 
 ruff check src tests [--fix]
-pytest tests/                                     # contracts, no GPU, no checkpoint, ~7 s
+pytest tests/                                     # contracts, no GPU, no checkpoint, ~20 s
 ```
 
 uv only, Python from `.python-version`. **`deps.lock` is the pin**: bump = edit `sha`, re-run
@@ -68,9 +68,10 @@ so **vibe's lock wins**; believe `orcs.core.deps`'s import-time drift line, abov
 `pip install -e .[extra]` after a sync: it re-resolves mjlab's `rsl-rl-lib==5.2.0` over the fork.
 
 `pytest tests/` tests CONTRACTS; a real run (`play`, `export-agent --check`) tests behavior.
-Five files: `test_release` (manifest, `--agent` union, release routing, export + clip paths),
-`test_dodge_cone_fast` (the released Dodge env), `test_export_cases`, `test_repose_scenes`,
-`test_vision_knobs`.
+Eight files: `test_release` (manifest, `--agent` union, release routing, export + clip paths),
+`test_mjlab_compat` (ORCS delegation, import order), `test_setup` (locks, pins, venv),
+`test_play_domain` (play strips reset noise), `test_dodge_cone_fast` (the released Dodge env),
+`test_export_cases`, `test_repose_scenes`, `test_vision_knobs`.
 
 ## Layout
 
@@ -100,8 +101,9 @@ missing data into a `SKIP_REASON` entry instead of an exception.
 - **`import mjlab` BEFORE `import orcs`, in every script.** mjlab's entry-point scan runs at
   the end of its `__init__`; entered from orcs, it asks for vibe before orcs has finished, and
   every `Vibe-*` task fails to register with only a warning.
-- **The play-script patches are ONE global, and vibe patches last.** The multi-clip sentinel
-  must exempt the union of cfgs, taken from `orcs.MULTI_CLIP_CFGS`, never respelled. The
+- **The play-script patches are ONE global, and ORCS installs its own first.** ORCS owns the
+  multi-clip sentinel, `--agent initial`, the mesh-warning filter and the viser theme;
+  `_mjlab_compat` imports `orcs.registration` before wrapping play. The
   `--agent` choices are the parent's Literal UNION vibe's (`get_args`), never respelled.
   `release` routes by manifest: vibe's tasks via `vibe.release`, the rest to orcs.
 - **A camera on a variant scene aliased every entity to body -1** (`_patch_variant_scene_indexing`):

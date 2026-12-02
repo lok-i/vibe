@@ -37,7 +37,7 @@ rsl_rl ──► mocke ──► orcs ──► vibe       one direction; a term
 editable install per package, so vibe's lock wins over orcs's; `orcs.core.deps` prints the
 live-vs-validated diff at import.
 
-ViBe 0.1.2 uses ORCS v0.1.1 with ViBe's existing asset and motion-data pins.
+ViBe 0.1.3 uses ORCS v0.1.1 plus its `mjviser` pin (`d9ac142`), with ViBe's existing asset and motion-data pins.
 ORCS's newer EgoHTR data is not required by the ViBe tasks; advancing the shared
 motion-data pin would also add demonstrations to Uolm's training roster.
 The ORCS upgrade removes robot reset perturbations during play for Dodge and
@@ -49,6 +49,7 @@ Task randomness remains in play; use fixed seeds and clips for repeatable evalua
 | symptom | cause | fix |
 |---|---|---|
 | a model class is missing (`SonicWithAdapterModel`, `CrossAttentionExtractor`, …) | a later `pip install` re-resolved vibe, and mjlab's `rsl-rl-lib==5.2.0` pin replaced the fork | re-run `sync_deps.sh`; add extras through its flags (`--deploy`), never `pip install -e .[...]` |
+| `import mujoco` fails (`libmujoco.so.3.8.1: cannot open shared object file`), or `uv pip list` shows `mujoco-core` (setups before 0.1.3) | mjlab leaves `mjviser` uncapped; 0.0.17 installs `mujoco-core` 4.x into the pinned `mujoco` 3.8.1 package | `rm -rf .venv`, then the install steps again; a re-sync cannot remove the extra files |
 | `--check` DRIFT before a sync | stale checkout | run the sync |
 | `--check` DRIFT that survives a sync | the pinned SHA is not on the remote | push the dependency first, then re-sync |
 | `fatal: error reading section header 'acknowledgments'` on a manual fetch | a hand-cloned HF worktree offers a `refs/remotes/origin/pr/N` the server cannot reach | `git -C <repo> update-ref -d refs/remotes/origin/pr/<N>` (the scripts already fetch with `negotiationAlgorithm=noop`) |

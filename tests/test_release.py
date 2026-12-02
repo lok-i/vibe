@@ -22,7 +22,8 @@ import importlib
 import io
 import json
 import sys
-from typing import get_args, get_type_hints
+from dataclasses import dataclass
+from typing import Literal, get_args, get_type_hints
 
 import mjlab.scripts.play as play
 import orcs.release
@@ -58,6 +59,47 @@ def test_play_agent_choices_are_the_union():
     hint = get_type_hints(play.PlayConfig)["agent"]
     assert {"auto", "zero", "random", "trained", "initial", "release"} <= set(get_args(hint))
     assert play.PlayConfig().agent == "auto"
+
+
+@pytest.mark.parametrize("requested,checkpoint,task,expected", [
+    ("initial", None, "Vibe-Uolm-ImgFeat-Ext", "initial"),
+    ("auto", None, "Vibe-Uolm-ImgFeat-Ext", "initial"),
+    ("auto", "actor.pt", "Vibe-Uolm-ImgFeat-Ext", "trained"),
+    ("trained", "actor.pt", "Vibe-Uolm-ImgFeat-Ext", "trained"),
+    ("parent_only", None, "Vibe-Uolm-ImgFeat-Ext", "parent_only"),
+    ("release", None, "Orcs-Uolm-AdaptSonic", "release"),
+])
+def test_play_delegates_parent_options_and_keeps_recording_context(
+    monkeypatch, requested, checkpoint, task, expected,
+):
+    from vibe.core import _mjlab_compat
+
+    @dataclass(frozen=True)
+    class ParentConfig(play.PlayConfig):
+        agent: Literal["zero", "random", "trained", "initial", "release", "parent_only"] = "trained"
+        parent_option: int = 17
+
+    calls = []
+
+    def parent_run(task_id, cfg):
+        calls.append((task_id, cfg))
+        return "parent-result"
+
+    monkeypatch.setattr(play, "PlayConfig", ParentConfig)
+    monkeypatch.setattr(play, "run_play", parent_run)
+    monkeypatch.setattr(play, "_vibe_init_agent", False)
+    monkeypatch.setattr(play, "_vibe_play_ctx", None, raising=False)
+    _mjlab_compat._patch_play_init_agent()
+    choices = get_args(get_type_hints(play.PlayConfig)["agent"])
+    assert {"auto", "parent_only", "initial", "release", "trained", "zero", "random"} <= set(choices)
+    cfg = play.PlayConfig(agent=requested, checkpoint_file=checkpoint, parent_option=23)
+    assert play.run_play(task, cfg) == "parent-result"
+    assert len(calls) == 1
+    routed_task, routed_cfg = calls[0]
+    assert (routed_task, routed_cfg.agent, routed_cfg.parent_option) == (task, expected, 23)
+    assert routed_cfg.checkpoint_file == checkpoint
+    assert play._vibe_play_ctx == (task, routed_cfg, expected)
+    assert cfg.agent == requested
 
 
 class _Routed(Exception):
