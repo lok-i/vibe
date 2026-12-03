@@ -216,3 +216,22 @@ def test_evaluate_release_routes_vibe_release_and_renderer(monkeypatch):
     assert cfg.render_backend == "optix"
     release.evaluate_release(["--num-envs", "256"])
     assert seen["configure"] is None
+
+
+def test_packaged_reference_covers_every_released_actor():
+    """vibe-evaluate-release's default: v0.1.3 stack, Warp, 256 worlds x 3 seeds x 5 runs."""
+    import json
+    from importlib.resources import files
+
+    from orcs.cli.evaluate_release import evaluation_protocol
+
+    from vibe import release
+
+    reference = json.loads(files("vibe").joinpath("release_returns.json").read_text())
+    manifest = release.release_manifest()
+    assert reference["status"] == "passed"
+    assert reference["release"] == manifest["revision"]
+    assert set(reference["tasks"]) == set(manifest["models"])
+    assert reference["protocol"] == evaluation_protocol(256)
+    for task in reference["tasks"].values():
+        assert len(task["summary"]["run_means"]) == 5
