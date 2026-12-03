@@ -130,8 +130,8 @@ PYEOF
 sparse_include() {  # sparse_include <repo> -> comma-separated lfs globs
     local globs err
     err=$(mktemp)
-    # as a FILE, not `-m`: see lfs_include's docstring. Its stderr carries mjlab's caught
-    # [WARN] for vibe itself on a pointer tree — expected, so shown only on failure.
+    # as a FILE, not `-m`: see lfs_include's docstring. ORCS's resolver needs no mjlab;
+    # stderr is shown only on failure.
     globs=$(python "$REPO_ROOT/src/vibe/core/paths.py" --lfs-include 2>"$err" \
             | sed -n 's/^include //p') || true
     if [ -z "$globs" ]; then

@@ -6,8 +6,7 @@ import mujoco_warp as mjwarp
 import pytest
 import torch
 import tyro
-
-from vibe.core.reproducibility import BufferMonitor, digest, first_difference
+from gpu.harness import BufferMonitor, digest, first_difference, qualify
 
 
 @pytest.mark.parametrize("factory", [False, True])
@@ -71,3 +70,15 @@ def test_buffer_monitor_checks_aggregate_contacts_and_each_world():
     sim.data.overflow[1] = 1
     with pytest.raises(RuntimeError, match="overflow"):
         monitor.sample()
+
+
+def test_equal_repeats_with_too_little_headroom_do_not_qualify():
+    equal = {"equal": True, "first_difference": None}
+    roomy = {"buffers": {"headroom_pass": True, "contact_headroom": 2.0,
+                         "constraint_headroom": 1.6}}
+    tight = {"buffers": {"headroom_pass": False, "contact_headroom": 1.2,
+                         "constraint_headroom": 1.6}}
+    assert qualify(equal, [roomy, roomy]) == []
+    problems = qualify(equal, [roomy, tight])
+    assert len(problems) == 1 and "worker 1" in problems[0] and "1.5x" in problems[0]
+    assert qualify({"equal": False, "first_difference": {"record": 3}}, [roomy, roomy])

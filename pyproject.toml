@@ -63,7 +63,8 @@ deploy = ["onnx", "onnxruntime"]
 # extras vibe does not install (onnxruntime), and their basenames collide.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-norecursedirs = ["dependencies", "data", ".venv"]
+# tests/gpu is opt-in: `pytest tests/gpu` (options in tests/conftest.py).
+norecursedirs = ["dependencies", "data", ".venv", "gpu"]
 
 [tool.ruff]
 src = ["src"]

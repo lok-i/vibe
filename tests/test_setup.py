@@ -92,3 +92,22 @@ def test_vibe_does_not_run_orcs_top_level_sync_scripts() -> None:
     assert "orcs/scripts/setup/sync_deps.sh" not in deps + data
     assert "orcs/scripts/setup/sync_data.sh" not in deps + data
     assert "orcs/scripts/setup/sync_dependencies.sh" not in deps + data
+
+
+def test_data_staging_resolves_without_mjlab_or_task_registration() -> None:
+    """Sparse LFS staging must work on a pointer-only checkout: metadata only."""
+    import sys
+
+    code = (
+        "import runpy, sys; sys.argv = ['paths.py', '--lfs-include']; "
+        "runpy.run_path('src/vibe/core/paths.py', run_name='__main__'); "
+        "heavy = sorted(m for m in sys.modules "
+        "if m.split('.')[0] == 'mjlab' or m.startswith('vibe.tasks')); "
+        "assert not heavy, heavy"
+    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=REPO,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    globs = [line.split(" ", 1)[1] for line in result.stdout.splitlines()
+             if line.startswith("include ")]
+    assert globs and all(g.endswith("*.npz") for g in globs)
