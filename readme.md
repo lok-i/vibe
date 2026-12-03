@@ -23,9 +23,7 @@ source .venv/bin/activate           # for the commands below
 bash scripts/setup/sync_data.sh     # all | inhouse | omre | grail
 ```
 
-data modes, dependencies, troubleshooting: [docs/setup.md](docs/setup.md).
-Candidate simulator stack, renderer selection and native visual DR:
-[simulator upgrade](docs/simulator-upgrade.md).
+data modes, simulator stack, troubleshooting: [docs/setup.md](docs/setup.md).
 
 ## usage
 
@@ -71,6 +69,8 @@ setup instructions for the Unitree G1 live in [drcl-deploy/vibe_ws](https://gith
 ```bash
 ruff check src tests    # lint (also CI)
 pytest tests/           # contracts over the synced data; no GPU, ~20 s
+pytest tests/gpu        # opt-in: every task, released actors, repeats (--render-backend optix)
+vibe-evaluate-release   # released actors' returns vs the packaged reference
 ```
 
 ## tasks

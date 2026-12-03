@@ -45,17 +45,16 @@ A knob varied between runs of one task is a flag, not a token. Both are recorded
 | flag | varies | default |
 |---|---|---|
 | `--env.img-encoder <hf-id>` | the frozen backbone, rebinding both image terms at once ([encoders](#encoders)) | Theia-tiny |
-| `--env.render-backend warp` | batch camera renderer (`optix` requires compatible hardware; unavailable for PerLoco) | `warp` |
-| `--env.visual-dr.lighting True` | native startup diffuse/ambient variation | off |
+| `--env.render-backend optix` | camera renderer on train, play and export-agent; PerLoco's scanner traces with it too (driver R590+) | `warp` |
+| `--env.sim.deterministic True` | bit-repeatable physics for one GPU model, world count, software stack and seed set | off |
+| `--env.sim.nccdmax N` | per-world CCD rows for mesh contacts (train) | ORCS: `ORCS_NCCDMAX`, 64 |
+| `--env.visual-dr.lighting True` | native startup diffuse/ambient variation (train only) | off |
 | `--env.visual-dr.floor-material True` / `--env.visual-dr.floor-textures True` | native startup plane-floor variation (Repose/Uolm; excludes rooms and generated terrain) | off |
+| `--agent.amp-dtype bfloat16` | actor/critic autocast — a deprecated diagnostic; gate on `Diagnostics/logp_drift_mb0` ([metrics](metrics.md)) | off |
 | `--agent.drop-query-rows q_proprio` | which extractor attention rows exist (z stays 128-d) | none dropped |
 | `--num-envs 27` (play, `OmRe`) | fills all 9 terrain tiles | |
 
 ## train
-
-For the candidate stack, read [migration and renderer requirements](simulator-upgrade.md).
-Use `VIBE_RENDER_BACKEND=optix play ...` or `VIBE_RENDER_BACKEND=optix export-agent ...`
-to select the camera backend outside training. PerLoco rejects that override.
 
 The released runs' flags. The anneal ends before the run does: shorten both together.
 
@@ -72,39 +71,26 @@ train Vibe-Dodge-ConeFast-ImgFeat-Ext --env.scene.num-envs 4096 \
   --agent.max-iterations 15000
 ```
 
-BF16 is opt-in (`--agent.amp-dtype bfloat16`). Validate numerical consistency
-on each GPU and Torch/CUDA stack using `Diagnostics/logp_drift_mb0`
-([metrics](metrics.md)); success on a previous stack does not establish parity.
-`--agent.bf16-reduced-precision-reduction False` requests conservative CUDA
-matmul accumulation while retaining BF16 autocast. Omit it to retain PyTorch's
-setting. The runner prints and logs effective precision settings, also saved in
-`params/precision.json`. `--agent.amp-dtype None` disables AMP; the existing TF32
-setting remains unchanged, so this is not strict IEEE FP32.
+Repose's critic is the released 534-input layout: it omits `robot_root_pos_env` and
+`object_id`, which the shared critic gained after the release. Checkpoints from
+v0.1.2–0.1.3 (538 inputs) load actor-only; a full resume fails on the critic shape.
 
-For comparison with the released Repose training recipe (`vbp/repose/011pgzbh`),
-use the standard CLI with all reproduction options visible:
+To compare against the released Repose run (`vbp/repose/011pgzbh`), keep its recipe:
 
 ```bash
-WANDB_USERNAME=vbp .venv/bin/train Vibe-Repose-BigCubeFloor-ImgFeat-Ext \
-  --env.release-critic True --env.render-backend warp \
-  --env.scene.num-envs 4096 --agent.seed 42 \
-  --env.commands.motion.init-phase-anneal-iterations 50000 \
-  --agent.num-steps-per-env 24 --agent.max-iterations 60000 \
-  --agent.save-interval 2000 --agent.amp-dtype bfloat16 \
-  --agent.experiment-name 0p7p15/0p7p12/ExtendSimToReal \
-  --agent.wandb-project repose --agent.upload-model False \
-  --agent.run-name mjlab-upgrade-warp
+train Vibe-Repose-BigCubeFloor-ImgFeat-Ext --env.scene.num-envs 4096 --agent.seed 42 \
+  --agent.num-steps-per-env 24 --agent.max-iterations 60000 --agent.save-interval 2000 \
+  --env.commands.motion.init-phase-anneal-iterations 50000 [--env.render-backend optix]
 ```
 
-`--env.release-critic True` restores the release's ordered 534-input critic by
-excluding the later `object_id` and `robot_root_pos_env` terms. It does not change
-the actor, rewards, terminations or standard task defaults. This starts a fresh
-adapter from the frozen SONIC base; no released adapter is resumed. Metrics and
-configurations go to W&B; checkpoints remain local. Use
-`--agent.max-iterations 2 --agent.logger tensorboard` for a bounded preflight.
-For a capped comparison, keep the original 50,000-iteration anneal so the early
-curriculum matches. Upgraded physics and camera DR can still change trajectories.
-Use `--env.render-backend optix` for a renderer comparison on compatible hardware.
+Use `--agent.max-iterations 2 --agent.logger tensorboard` for a bounded preflight. A
+capped comparison keeps the 50,000-iteration anneal so the early curriculum matches.
+Physics, renderer and camera DR changes can still change trajectories.
+
+`vibe-evaluate-release [TASK] [--render-backend optix]` checks every released actor's
+complete-episode returns (play configuration, 256 worlds × 3 seeds) against the packaged
+reference `src/vibe/release_returns.json`, recorded on v0.1.3 with Warp. The band is
+`max(3σ, 2%, 0.1)`; the renderer used is recorded in the report.
 
 ## encoders
 

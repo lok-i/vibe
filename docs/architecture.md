@@ -58,10 +58,11 @@ state, so the object half of the target is reachable only through the image.
 
 `assert_play_is_clean` fails a play cfg build if vibe added any training domain to it.
 
-The policy's frames come from mujoco-warp's batch ray renderer, using native Warp
-by default. OptiX is optional for tasks without raycast sensors; PerLoco stays
-on Warp with its critic scanner intact. The interactive viewer is independent
-of this selection.
+The policy's frames come from mujoco-warp's batch ray renderer, native Warp by
+default or OptiX per run (`--env.render-backend`). Raycast sensors share the cameras'
+context, so PerLoco's critic scanner traces with the same backend. OptiX sensing runs
+outside CUDA graph capture; physics graphs stay captured. The interactive viewer is
+independent of this selection.
 
 - `texture > mat_rgba > geom_rgba`, so recolouring needs the texture gone (`flat_floor`);
 - alpha is not rendered, so a translucent object renders opaque;
@@ -71,5 +72,26 @@ of this selection.
 
 Camera extrinsics use native `dr.cam_pos` / `dr.cam_quat` behind the saved-config
 compatible `rand_cam_extrinsics` wrapper. Direction DR already used mjlab;
-palette and task-label randomizers stay custom. Added DR is training-only.
-See [the simulator guide](simulator-upgrade.md) for ranges and limitations.
+palette and task-label randomizers stay custom. Added DR is training-only, and
+switching an option off restores the pre-DR floor and camera texturing exactly.
+
+## ownership
+
+| ORCS (shared control and simulator) | ViBe (vision) |
+|---|---|
+| `mjlab_core.patch`: scalar-first poses, viewer transforms and exit, determinism flag, CLI overrides, sensor warmup, saved reward imports | `mjlab_rendering.patch`: camera backend, OptiX capture boundary, env-origin forwarding |
+| G1 mechanics (upstream coupled ankle stops excluded; compiled-model contract) | `mujoco_warp_optix.patch`: OptiX world cells cover translated origins |
+| CCD cap, multi-clip gate, `--agent initial`, viewer theme, mesh warning | visual DR, encoders, extractor/adapter, Repose, export, attention viewer |
+| task mechanics, data roster API, release evaluation | `--env.render-backend` on train/play/export, `vibe-evaluate-release` |
+
+## simulator API notes
+
+| API or behaviour | on this stack |
+|---|---|
+| recompute after a manual model edit | `env.sim.recompute_constants(mujoco_warp.SetConstGroup ...)`; combine flags with `\|`, and expand per-world fields through the event manager first |
+| geom/site world rotation | scalar-first `geom_xquat` / `site_xquat` |
+| solver layout | `env.sim.wp_model.is_sparse` |
+| capacity | `nacon`/`naconmax` are totals across worlds; `nefc`/`njmax` per world |
+| observation noise | disabled corruption strips noise from the manager's copy, not the task config |
+| image-feature cache | keyed by step/buffer; manual state writes must clear `image_feature._FWD` |
+| `TactileSensor.taxel_pos_w()` | still reads the removed `geom_xmat`; unused by ViBe |

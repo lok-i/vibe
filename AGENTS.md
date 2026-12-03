@@ -58,6 +58,7 @@ bash scripts/setup/sync_data.sh --check
 
 Tests require synced dependencies and task data. Inspect task registration and
 `SKIP_REASON` values: missing data can reduce coverage while the suite passes.
-Behavioral changes also need appropriate train/play/export smoke checks with
-the required GPU and checkpoints. Keep investigation logs under `logs/`;
+Behavioral changes also need `.venv/bin/python -m pytest tests/gpu` (opt-in GPU
+tests; `--render-backend optix` on an R590+ host) and `vibe-evaluate-release`.
+Keep investigation logs under `logs/`;
 keep usage and design guidance in `docs/`.

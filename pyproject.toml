@@ -1,6 +1,6 @@
 [project]
 name = "vibe"
-version = "0.1.3"
+version = "0.2.0.dev0"
 description = "Visual Behavior adaptation — vision-only whole-body control for humanoids"
 readme = "readme.md"
 # Python 3.12 supports the published warp-optix wheels.

@@ -14,8 +14,7 @@ bash scripts/setup/sync_deps.sh --deploy   # resolves export extras together wit
 
 ## agent
 
-The candidate simulator stack uses Warp by default. Set `VIBE_RENDER_BACKEND=optix`
-only on a compatible host and for non-PerLoco tasks; see [requirements](simulator-upgrade.md).
+Exports render with Warp unless `--env.render-backend optix` is given (an R590+ host).
 An export check validates the exported policy on the chosen simulator, not training
 parity with the released checkpoint's original stack. Release provenance stays unchanged.
 
