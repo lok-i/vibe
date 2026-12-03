@@ -30,14 +30,14 @@
     },
     "orcs": {
         "url": "https://github.com/lok-i/orcs.git",
-        "sha": "10e6988cb36aedad092c4289acb4cf32f05066bc",
+        "sha": "c11333306632a11644ab66b54373614408f74603",
         "path": "dependencies/orcs",
         "pip_install": true,
         "lfs": false
     },
     "mjlab": {
         "url": "https://github.com/mujocolab/mjlab.git",
-        "sha": "d872bfd2b048da657345c07669172fa284b38abf",
+        "sha": "a982b2105607524dd5f3567e12ae6cbc325113de",
         "path": "dependencies/mjlab",
         "pip_install": true,
         "lfs": false,
@@ -48,7 +48,7 @@
     },
     "mujoco_warp": {
         "url": "https://github.com/google-deepmind/mujoco_warp.git",
-        "sha": "8f5b9f116bb26ee2f629ce483511f50849ca3df3",
+        "sha": "f102bd8578f182d8352fe251d4102dfaacfeaf5c",
         "path": "dependencies/mujoco_warp",
         "pip_install": true,
         "lfs": false,

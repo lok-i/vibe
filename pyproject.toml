@@ -10,10 +10,10 @@ license-files = ["LICENSE", "LICENSES/*", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Lokesh Krishna", email = "lkrajan@usc.edu" }]
 dependencies = [
     # Simulator source checkouts and the reviewed mjlab patch are owned by deps.lock.
-    "mjlab==1.6.0+orcs.20261128",
-    "mujoco-core[rendering]==4.0.1",
-    "mujoco-warp==4.0.1",
-    "warp-lang==1.19.0",
+    "mjlab==1.6.0+orcs.20261202",
+    "mujoco-core[rendering]==4.1.0",
+    "mujoco-warp==4.1.0",
+    "warp-lang==1.20.0",
     # The viewer must match the one MuJoCo distribution: 0.0.17 = `mujoco-core` 4.x.
     "mjviser==0.0.17",
     # Capped, not just floored: rsl_rl's WandbLogWriter passes the legacy

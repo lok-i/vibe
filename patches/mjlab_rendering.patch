@@ -1,5 +1,5 @@
 diff --git a/docs/source/changelog.rst b/docs/source/changelog.rst
-index 6b9b7da..6e8656a 100644
+index c7f662b..924f996 100644
 --- a/docs/source/changelog.rst
 +++ b/docs/source/changelog.rst
 @@ -13,7 +13,8 @@ Consumer compatibility patch
@@ -25,7 +25,7 @@ index ce79db5..5566c22 100644
  
    def reset(self, env_ids: torch.Tensor | slice | None = None) -> None:
 diff --git a/src/mjlab/sensor/camera_sensor.py b/src/mjlab/sensor/camera_sensor.py
-index 93b9f35..9cc40c9 100644
+index 93b9f35..113d282 100644
 --- a/src/mjlab/sensor/camera_sensor.py
 +++ b/src/mjlab/sensor/camera_sensor.py
 @@ -75,6 +75,9 @@ class CameraSensorCfg(SensorCfg):
@@ -33,7 +33,7 @@ index 93b9f35..9cc40c9 100644
    and "segmentation"."""
  
 +  backend: Literal["warp", "optix"] = "warp"
-+  """Batch renderer. OptiX requires warp-optix and cannot share raycast sensors."""
++  """Batch renderer. OptiX requires warp-optix; raycast sensors trace with it too."""
 +
    use_textures: bool = True
    """Whether to use textures in rendering."""
@@ -48,7 +48,7 @@ index 93b9f35..9cc40c9 100644
      invalid = {dt for dt in self.data_types if dt not in valid}
      if invalid:
 diff --git a/src/mjlab/sensor/sensor_context.py b/src/mjlab/sensor/sensor_context.py
-index 1bc2d6a..6e3bfd8 100644
+index 1bc2d6a..812dab5 100644
 --- a/src/mjlab/sensor/sensor_context.py
 +++ b/src/mjlab/sensor/sensor_context.py
 @@ -4,6 +4,7 @@ from __future__ import annotations
@@ -92,16 +92,11 @@ index 1bc2d6a..6e3bfd8 100644
        if cfg.use_textures != ref.use_textures:
          raise ValueError(
            "All camera sensors must share the same use_textures "
-@@ -275,6 +285,24 @@ class SensorContext:
+@@ -275,6 +285,19 @@ class SensorContext:
  
      if self.camera_sensors:
        ref_cfg = self.camera_sensors[0].cfg
 +      backend = ref_cfg.backend
-+      if backend == "optix" and self.raycast_sensors:
-+        raise ValueError(
-+          "OptiX cameras cannot share a context with raycast sensors; "
-+          "use backend='warp' (required for ViBe PerLoco)."
-+        )
 +      if backend == "optix":
 +        # MJWarp catches ImportError and reports the package as absent, including
 +        # when it is installed but the driver rejects the OptiX ABI. Surface the
@@ -117,7 +112,7 @@ index 1bc2d6a..6e3bfd8 100644
        use_textures = ref_cfg.use_textures
        use_shadows = ref_cfg.use_shadows
        cam_geom_groups = set(ref_cfg.enabled_geom_groups)
-@@ -310,14 +338,26 @@ class SensorContext:
+@@ -310,14 +333,26 @@ class SensorContext:
          render_seg.append("segmentation" in s.cfg.data_types)
      else:
        # Raycasts-only: need BVH but no camera rendering.
@@ -144,7 +139,7 @@ index 1bc2d6a..6e3bfd8 100644
          deterministic=bool(self._model.opt.deterministic),
          nworld=self._data.nworld,
          cam_res=cam_res,
-@@ -333,6 +373,14 @@ class SensorContext:
+@@ -333,6 +368,14 @@ class SensorContext:
          background_color=(0.0, 0.0, 0.0, 1.0),
        )
  
@@ -160,10 +155,10 @@ index 1bc2d6a..6e3bfd8 100644
      # type is not enabled for that camera.
      if self.camera_sensors:
 diff --git a/src/mjlab/sim/sim.py b/src/mjlab/sim/sim.py
-index 43e61df..7ec3c49 100644
+index 773e066..9ff62d6 100644
 --- a/src/mjlab/sim/sim.py
 +++ b/src/mjlab/sim/sim.py
-@@ -404,7 +404,9 @@ class Simulation:
+@@ -411,7 +411,9 @@ class Simulation:
          with wp.ScopedCapture() as capture:
            mjwarp.reset_data(self.wp_model, self.wp_data, reset=self._reset_mask_wp)
          self.reset_graph = capture.graph
