@@ -196,3 +196,23 @@ def test_export_release_refuses_a_named_checkpoint(monkeypatch):
     cfg = ex.ExportConfig(release=True, checkpoint_file="x.pt")
     with pytest.raises(ValueError, match="--release cannot be combined"):
         ex._resolve_checkpoint(cfg, "Vibe-Dodge-ConeFast-ImgFeat-Ext", "exp")
+
+
+def test_evaluate_release_routes_vibe_release_and_renderer(monkeypatch):
+    from mjlab.tasks.registry import load_env_cfg
+
+    from vibe import release
+
+    seen = {}
+    monkeypatch.setattr(release._evaluate, "main",
+                        lambda argv, package, configure: seen.update(
+                            argv=argv, package=package, configure=configure))
+    release.evaluate_release(["Vibe-Uolm-ImgFeat-Ext", "--render-backend", "optix",
+                              "--num-envs", "256"])
+    assert seen["package"] == "vibe"
+    assert seen["argv"] == ["Vibe-Uolm-ImgFeat-Ext", "--num-envs", "256"]
+    cfg = load_env_cfg("Vibe-Uolm-ImgFeat-Ext", play=True)
+    seen["configure"](cfg)
+    assert cfg.render_backend == "optix"
+    release.evaluate_release(["--num-envs", "256"])
+    assert seen["configure"] is None

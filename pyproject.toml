@@ -40,7 +40,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"vibe" = ["release.json"]
+"vibe" = ["release.json", "release_returns.json"]
 "vibe.export.encoder" = ["*.yaml"]
 
 # mjlab imports this module at startup, which registers every task.
@@ -51,6 +51,7 @@ vibe = "vibe"
 export-agent = "vibe.export.agent.export_onnx:main"
 export-encoder = "vibe.export.encoder.export_onnx:main"
 vibe-download-released-models = "vibe.release:main"
+vibe-evaluate-release = "vibe.release:evaluate_release"
 
 [project.optional-dependencies]
 optix = ["warp-optix==0.3.0"]

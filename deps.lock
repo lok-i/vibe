@@ -30,7 +30,7 @@
     },
     "orcs": {
         "url": "https://github.com/lok-i/orcs.git",
-        "sha": "c11333306632a11644ab66b54373614408f74603",
+        "sha": "e7612bdbd534887bd49d070ce8f8dcb6b7e85e7f",
         "path": "dependencies/orcs",
         "pip_install": true,
         "lfs": false
