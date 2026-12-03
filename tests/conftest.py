@@ -16,6 +16,8 @@ def pytest_addoption(parser):
     gpu.addoption("--jacobian", choices=("auto", "dense", "sparse"), default="auto",
                   help="Explicit solver-layout condition; never a fallback")
     gpu.addoption("--graphs", choices=("on", "off"), default="on")
+    gpu.addoption("--parity-envs", type=int, default=27,
+                  help="Worlds per Warp/OptiX parity scene (27 = all OmRe tiles x 3)")
     gpu.addoption("--benchmark", action="store_true", help="Also run the timing test")
 
 
@@ -32,4 +34,4 @@ def gpu(request):
         repeat_task=option("--repeat-task"), repeat_envs=option("--repeat-envs"),
         repeat_steps=option("--repeat-steps"), ppo_iterations=option("--ppo-iterations"),
         jacobian=option("--jacobian"), graphs=option("--graphs"),
-        benchmark=option("--benchmark"))
+        parity_envs=option("--parity-envs"), benchmark=option("--benchmark"))

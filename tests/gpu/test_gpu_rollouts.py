@@ -98,3 +98,34 @@ def test_visual_dr_options_build_and_render(gpu):
         assert int(rgb.max()) > int(rgb.min())
     finally:
         env.close()
+
+
+def test_repose_critic_has_the_released_534_inputs(gpu):
+    env = harness.build_env("Vibe-Repose-BigCubeFloor-ImgFeat-Ext", play=False, num_envs=2,
+                            backend=gpu.backend)
+    try:
+        assert env.observation_manager.group_obs_dim["critic"] == (534,)
+    finally:
+        env.close()
+
+
+def test_checkpoint_resumes_actor_critic_and_optimizer(gpu, tmp_path):
+    """Train, save, then load everything into a fresh env and runner, as a resume does."""
+    task = "Vibe-Repose-BigCubeFloor-ImgFeat-Ext"
+    small = dict(num_steps_per_env=8, num_learning_epochs=1, num_mini_batches=1,
+                 save_interval=1, logger="tensorboard", upload_model=False)
+    for phase in ("train", "resume"):
+        env = harness.build_env(task, play=False, num_envs=4, backend=gpu.backend)
+        try:
+            runner, _, _, _ = harness.build_agent(env, task, "initial",
+                                                  log_dir=str(tmp_path / phase), **small)
+            if phase == "resume":
+                checkpoint = max((tmp_path / "train").glob("model_*.pt"),
+                                 key=lambda p: p.stat().st_mtime)
+                runner.load(str(checkpoint))  # strict: actor, critic and optimizer
+            runner.learn(num_learning_iterations=1)
+            harness.finite(dict(runner.alg.get_policy().named_parameters()))
+        finally:
+            env.close()
+            gc.collect()
+            torch.cuda.empty_cache()
