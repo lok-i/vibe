@@ -18,9 +18,9 @@ TASKS = (
 )
 
 
-def _capture(task: str, backend: str, num_envs: int) -> dict:
+def _capture(task: str, backend: str, num_envs: int, jacobian: str) -> dict:
     env = harness.build_env(task, play=True, num_envs=num_envs, backend=backend,
-                            deterministic=True)
+                            deterministic=True, jacobian=jacobian)
     try:
         env.reset()
         zero = torch.zeros((num_envs, env.action_manager.total_action_dim), device="cuda:0")
@@ -41,7 +41,7 @@ def _capture(task: str, backend: str, num_envs: int) -> dict:
 def test_warp_and_optix_agree_on_real_scenes(gpu, task):
     if gpu.backend != "optix":
         pytest.skip("parity compares against OptiX: pass --render-backend optix")
-    warp, optix = (_capture(task, b, gpu.parity_envs) for b in ("warp", "optix"))
+    warp, optix = (_capture(task, b, gpu.parity_envs, gpu.jacobian) for b in ("warp", "optix"))
     assert torch.equal(warp["qpos"], optix["qpos"]), "physics diverged; parity is meaningless"
     diff = (warp["rgb"].float() - optix["rgb"].float()).abs()
     within = (diff <= 8).float().mean().item()

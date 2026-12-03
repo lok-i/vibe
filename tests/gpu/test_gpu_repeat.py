@@ -43,7 +43,8 @@ def test_benchmark_collection_learning_and_physics(gpu, tmp_path):
     """Timing only: no hashing or capacity hooks. Off unless --benchmark."""
     if not gpu.benchmark:
         pytest.skip("timing runs need --benchmark")
-    summaries, _ = harness.run_workers(_spec(gpu, "benchmark", deterministic=False), tmp_path,
+    summaries, _ = harness.run_workers(_spec(gpu, "benchmark",
+                                             deterministic=gpu.benchmark_deterministic), tmp_path,
                                        count=1)
     _report(tmp_path, summaries, None)
     assert summaries[0]["physics_step_s"] > 0
