@@ -27,6 +27,7 @@ from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs.mdp import dr
 from mjlab.managers.event_manager import EventTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
+from mjlab.scripts._cli import EnvironmentOverrides
 from mjlab.utils.spec_config import MaterialCfg
 from orcs.core.obs import apply_obs_noise as _apply_obs_noise
 
@@ -36,14 +37,16 @@ from vibe.core.rendering import (
     RenderBackend,
     VisualDrCfg,
     apply_visual_dr,
+    capture_visual_dr_baseline,
     configure_backend,
+    restore_visual_dr,
 )
 from vibe.core.sensors import HEAD_CAM_NAME
 
 __all__ = ["DomainState", "domain_state", "assert_play_is_clean",
            "apply_render_domain", "apply_query_noise", "QUERY_NOISY_GROUPS",
            "flat_floor", "FLOOR_RGBA", "apply_stage_render", "STAGE_RGBA",
-           "VibeEnvCfg", "with_vision_knobs"]
+           "VibeEnvCfg", "VibeEnvironmentOverrides", "with_vision_knobs"]
 
 QUERY_NOISY_GROUPS = ("q_proprio",)
 """The deployed streams VIBE owns, on top of the `policy` stream orcs stamps.
@@ -246,10 +249,12 @@ class VibeEnvCfg(ManagerBasedRlEnvCfg):
     """
 
     render_backend: RenderBackend = "warp"
-    """Policy camera renderer: warp or optix (PerLoco supports warp only)."""
+    """Policy camera renderer, warp or optix; raycast sensors share it."""
 
     visual_dr: VisualDrCfg = dataclasses.field(default_factory=VisualDrCfg)
     play: tyro.conf.Suppress[bool] = False
+    visual_dr_baseline: tyro.conf.Suppress[tuple | None] = None
+    """Pre-DR floor and camera texturing, captured once; rebuilds restore it."""
 
     img_encoder: str | None = None
     """Frozen-encoder override, applied to EVERY `image_feature` term at once.
@@ -279,6 +284,9 @@ class VibeEnvCfg(ManagerBasedRlEnvCfg):
         """
         self.scene = dataclasses.replace(self.scene)
         self.events = dict(self.events)
+        if self.visual_dr_baseline is None:
+            self.visual_dr_baseline = capture_visual_dr_baseline(self)
+        restore_visual_dr(self, self.visual_dr_baseline)
         configure_backend(self, self.render_backend)
         apply_visual_dr(self, self.visual_dr, play=self.play)
         if not self.img_encoder:
@@ -288,6 +296,23 @@ class VibeEnvCfg(ManagerBasedRlEnvCfg):
                 if term.func is image_feature:
                     # copy, never mutate: a params dict that leaves a module is a COPY
                     term.params = {**term.params, "model_name": self.img_encoder}
+
+
+@dataclasses.dataclass(frozen=True)
+class VibeEnvironmentOverrides(EnvironmentOverrides):
+    """`play` / `export-agent` overrides: ORCS's simulation flags plus the renderer."""
+
+    render_backend: RenderBackend | None = None
+    """Policy camera renderer for a ViBe task; omitted keeps the task's value."""
+
+    def apply_to(self, cfg) -> None:
+        super().apply_to(cfg)
+        if self.render_backend is None:
+            return
+        if not isinstance(cfg, VibeEnvCfg):
+            raise ValueError("--env.render-backend applies to ViBe tasks only.")
+        configure_backend(cfg, self.render_backend)
+        cfg.render_backend = self.render_backend
 
 
 def with_vision_knobs(

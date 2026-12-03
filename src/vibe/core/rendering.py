@@ -9,7 +9,7 @@ from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs.mdp import dr
 from mjlab.managers.event_manager import EventTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
-from mjlab.sensor import CameraSensorCfg, RayCastSensorCfg
+from mjlab.sensor import CameraSensorCfg
 from mjlab.utils.spec_config import MaterialCfg, TextureCfg
 
 RenderBackend = Literal["warp", "optix"]
@@ -30,18 +30,39 @@ class VisualDrCfg:
 
 
 def configure_backend(cfg: ManagerBasedRlEnvCfg, backend: str) -> None:
-    """Resolve a requested backend before constructing any GPU resources."""
+    """Resolve a requested backend before constructing any GPU resources.
+
+    Cameras select the backend; raycast sensors share their context and trace with it.
+    """
     if backend not in ("warp", "optix"):
         raise ValueError(f"Unknown render backend {backend!r}; choose 'warp' or 'optix'.")
     sensors = cfg.scene.sensors or ()
-    if backend == "optix" and any(isinstance(s, RayCastSensorCfg) for s in sensors):
-        raise ValueError(
-            "PerLoco and other raycast-sensor tasks support only the native Warp "
-            "renderer. Use --env.render-backend warp or VIBE_RENDER_BACKEND=warp."
-        )
     cfg.scene.sensors = tuple(
         replace(sensor, backend=backend) if isinstance(sensor, CameraSensorCfg) else sensor
         for sensor in sensors
+    )
+
+
+def capture_visual_dr_baseline(cfg: ManagerBasedRlEnvCfg) -> tuple:
+    """What `apply_visual_dr` may replace: floor materials/textures, camera texturing."""
+    terrain = cfg.scene.terrain
+    return (
+        None if terrain is None else (terrain.materials, terrain.textures),
+        {s.name: s.use_textures for s in cfg.scene.sensors or ()
+         if isinstance(s, CameraSensorCfg)},
+    )
+
+
+def restore_visual_dr(cfg: ManagerBasedRlEnvCfg, baseline: tuple) -> None:
+    """Undo a previous `apply_visual_dr`, so options can be switched off again."""
+    floor, use_textures = baseline
+    cfg.events = {k: v for k, v in cfg.events.items() if not k.startswith("visual_dr_")}
+    if floor is not None:
+        cfg.scene.terrain = replace(cfg.scene.terrain, materials=floor[0], textures=floor[1])
+    cfg.scene.sensors = tuple(
+        replace(s, use_textures=use_textures[s.name])
+        if isinstance(s, CameraSensorCfg) and s.name in use_textures else s
+        for s in cfg.scene.sensors or ()
     )
 
 

@@ -48,6 +48,23 @@ def _walk_up() -> Path:
     )
 
 
+RETIRED_VARIABLES = {
+    "VIBE_RENDER_BACKEND": "--env.render-backend {warp,optix} on train, play and export-agent",
+    "VIBE_NCCDMAX": "--env.sim.nccdmax N on train, or ORCS_NCCDMAX",
+    "VIBE_AMP": "--agent.amp-dtype on train (deprecated diagnostic)",
+}
+"""Variables that once changed a run. Set (non-empty), they fail instead of being ignored."""
+
+
+def reject_retired_variables() -> None:
+    """Raise if a retired variable is set, naming its visible replacement."""
+    found = [name for name in RETIRED_VARIABLES if os.environ.get(name)]
+    if found:
+        lines = "\n".join(f"  {name}: use {RETIRED_VARIABLES[name]}" for name in found)
+        raise RuntimeError(f"Retired ViBe environment variables are set:\n{lines}\n"
+                           "Unset them; see docs/environment.md.")
+
+
 VIBE_ROOT: Path = _env("VIBE_ROOT") or _walk_up()
 DATA_ROOT: Path = _env("VIBE_DATA_ROOT") or VIBE_ROOT / "data"
 DEPS_ROOT: Path = _env("VIBE_DEPS_ROOT") or VIBE_ROOT / "dependencies"

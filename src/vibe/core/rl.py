@@ -61,22 +61,12 @@ class VibeRunnerCfg(RslRlOnPolicyRunnerCfg):
     (rsl_rl always read the key; mjlab never declared it, so it ran on invisibly)."""
 
     amp_dtype: str | None = None
-    """Body-autocast dtype for actor+critic — "bfloat16" | "float16" | None.
+    """Body-autocast dtype for actor+critic: "bfloat16" | "float16" | None (default).
 
-    Validate each GPU AND Torch/CUDA stack (docs/tasks.md#train). The head
-    stays fp32 and the SONIC encoder stays out of autocast entirely (FSQ's rounding
-    grid); both invariants
-    live in `rsl_rl.modules.AmpMixin`, and breaking either is what collapsed the
-    first attempt. Gate on `Diagnostics/logp_drift_mb0` (~1e-3 healthy, ~1e-1 = the
-    seam leaks). Under `play` use `VIBE_AMP=bfloat16` — play discards agent-cfg
-    overrides."""
-
-    bf16_reduced_precision_reduction: bool | None = None
-    """Override CUDA BF16 matmul reduced-precision accumulation.
-
-    None preserves PyTorch's setting; False requests conservative accumulation
-    while keeping BF16 autocast. The shared runner records the effective value.
-    """
+    Deprecated diagnostic on the upgraded stack: kept and honoured, off by default.
+    The head stays fp32 and the SONIC encoder stays out of autocast (FSQ's rounding
+    grid); both invariants live in `rsl_rl.modules.AmpMixin`. If you enable it,
+    gate on `Diagnostics/logp_drift_mb0` (~1e-3 healthy, ~1e-1 = the seam leaks)."""
 
     drop_query_rows: str = ""
     """Extractor query rows to REMOVE — the attention ablation, one flag.

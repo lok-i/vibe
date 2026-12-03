@@ -68,3 +68,30 @@ assert list_tasks() == before
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                             timeout=90)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("name", ["VIBE_RENDER_BACKEND", "VIBE_NCCDMAX", "VIBE_AMP"])
+def test_retired_variables_fail_at_every_entry_point(monkeypatch, name):
+    """Set: each entry point refuses before GPU work. Empty or unset: no effect."""
+    import mjlab.scripts.play as play
+    import mjlab.scripts.train as train
+
+    from vibe.core.paths import reject_retired_variables
+    from vibe.export.agent.export_onnx import ExportConfig, run_export
+
+    monkeypatch.setenv(name, "")
+    reject_retired_variables()
+    monkeypatch.setenv(name, "1")
+    for call in (lambda: play.run_play("Vibe-Uolm-ImgFeat-Ext", play.PlayConfig()),
+                 lambda: train.run_train("Vibe-Uolm-ImgFeat-Ext", None),
+                 lambda: run_export("Vibe-Uolm-ImgFeat-Ext", ExportConfig())):
+        with pytest.raises(RuntimeError, match=name):
+            call()
+
+
+def test_ccd_cap_is_orcs_only():
+    """ViBe no longer wraps put_data: --env.sim.nccdmax, then ORCS_NCCDMAX, decide."""
+    import mujoco_warp as mjwarp
+
+    assert getattr(mjwarp.put_data, "_orcs_nccdmax", False)
+    assert not hasattr(mjwarp.put_data, "_vibe_nccdmax")
