@@ -20,29 +20,21 @@
   },
   "release": "v0.1.0",
   "provenance": {
-    "measured_at": "2026-12-03T01:43:44.985302+00:00",
-    "python": "3.12.12",
+    "measured_at": "2026-12-03T17:54:40.022153+00:00",
+    "python": "3.11.16",
     "packages": {
-      "mjlab": "1.6.0+orcs.20261202",
-      "mujoco-core": "4.1.0",
-      "mujoco-warp": "4.1.0",
-      "warp-lang": "1.20.0",
+      "mjlab": "1.4.0",
+      "mujoco": "3.8.1",
+      "mujoco-warp": "3.8.1",
+      "warp-lang": "1.13.0",
       "torch": "2.15.0",
       "rsl-rl-lib": "5.4.1",
       "orcs": "0.1.1"
     },
     "sources": {
       "orcs": {
-        "commit": "e7612bdbd534887bd49d070ce8f8dcb6b7e85e7f",
+        "commit": "d9ac1424e42cad6d777f866ade30bea5c3f020fc",
         "tracked_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      },
-      "mjlab": {
-        "commit": "a982b2105607524dd5f3567e12ae6cbc325113de",
-        "tracked_diff_sha256": "2874571bbc99c7adc7e34565f9faa0032312a2248e59e557967208837c91a6dc"
-      },
-      "mujoco_warp": {
-        "commit": "f102bd8578f182d8352fe251d4102dfaacfeaf5c",
-        "tracked_diff_sha256": "011d7effa47d98cd9041527154044379a99438461adb93f3ca377275de4daac5"
       },
       "mocke": {
         "commit": "b50fb6d11e7616598dec8b444e88c55b559ec87b",
@@ -61,111 +53,111 @@
         "tracked_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
       }
     },
-    "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+    "gpu": "NVIDIA GeForce RTX 3090",
     "cuda": "13.2",
-    "evaluator_sha256": "0b9addb4cdc02fda79df4ae2cf646601affb6b61ec306018d16e2024ea93be0b",
+    "evaluator_sha256": "3961830dc77e1bb2b069a19039327990552ce2a2f80f8dd74a0be43f816b1282",
     "configure": null
   },
-  "source_report_sha256": "b512e0e3e6d8465dcd4dd9734fb1b509af2bd5c6d5bfda1f0783968616afa27a",
+  "source_report_sha256": "a3bd9c771920b20401346b8a94b68ed9d726f4946afba36030b9991c76bb27a2",
   "tasks": {
     "Vibe-Dodge-ConeFast-ImgFeat-Ext": {
       "identity": {
         "checkpoint_sha256": "0d908a475083dc4a0a8b7fe718764de2d11ff0346da4b6075f1536cd62158f7d",
-        "inputs_sha256": "cbd91e0c15d5ab033a92de86c5f6b31eb415313a0dd7d98ac64174acd0d1d578",
+        "inputs_sha256": "554a821ae0a126561cf728a191b0cf3881afc4fd1d7a7d0ba3ac9ffc5332e574",
         "cases_sha256": "6eb111ad6777a9f1852b1a21386e08160749e72e0200f7d049b68ed4bd07f71e",
         "case_count": 768
       },
       "summary": {
-        "mean": 8.715689199247025,
+        "mean": 8.497912635772446,
         "run_means": [
-          8.727327125096659,
-          8.713560485078537,
-          8.74021847562805,
-          8.74453918869464,
-          8.652800721737245
+          8.510854174405418,
+          8.439917857424613,
+          8.537223620254432,
+          8.535484969333387,
+          8.466082557444375
         ],
-        "run_mean_std": 0.03717842330066921,
-        "tolerance": 0.17431378398494052
+        "run_mean_std": 0.04330434555079815,
+        "tolerance": 0.16995825271544893
       }
     },
     "Vibe-PerLoco-Grail-ImgFeat-Ext": {
       "identity": {
         "checkpoint_sha256": "bc024518742424fdb5a186bbdebb608219d4311452fe44724ce62e5cbc191eb7",
-        "inputs_sha256": "a68646230bf9e9c43ff22c44e58dce7953bf77769070f7f7562cc78ec62664c5",
+        "inputs_sha256": "59018d244fb8e57600aa30644ea210bf8746fdf66fa42d7d47a00e4134f3759b",
         "cases_sha256": "81d10376b105bb13d1c7dbaa82b48e0741c0df820d6d938153af1b3aaad0868f",
         "case_count": 768
       },
       "summary": {
-        "mean": 56.389364409620065,
+        "mean": 56.40662185043354,
         "run_means": [
-          56.413014654480016,
-          56.35591293278791,
-          56.351734264057235,
-          56.41159888908199,
-          56.41456130769317
+          56.46891741563983,
+          56.30693927130733,
+          56.326045176343996,
+          56.47003094005049,
+          56.46117644882603
         ],
-        "run_mean_std": 0.032494687984026625,
-        "tolerance": 1.1277872881924014
+        "run_mean_std": 0.08262395428199633,
+        "tolerance": 1.1281324370086707
       }
     },
     "Vibe-PerLoco-OmRe-ImgFeat-Ext": {
       "identity": {
         "checkpoint_sha256": "1c512ba7f541e34e616f2b8e516d8a396efc1ef7a84bc3813d2cad77297da788",
-        "inputs_sha256": "930cbb506d042766670b8d1ca36f433b9504bd570b2fa480f6e135a9510416f4",
+        "inputs_sha256": "7a66955f86fcd20a808ff8a71e77b71f088107a1b87959c3eaf1343e7bea7281",
         "cases_sha256": "29a0dfbe2057f8de48c403a0be815ad69df21d9c8ce053c7d7b6d7f8eff4f687",
         "case_count": 768
       },
       "summary": {
-        "mean": 35.18779359346178,
+        "mean": 35.18690365134486,
         "run_means": [
-          35.18820566071372,
-          35.18707125538882,
-          35.18911366181177,
-          35.18725390465503,
-          35.18732348473956
+          35.18500252104908,
+          35.18624058456529,
+          35.18850869404074,
+          35.18624014599967,
+          35.18852631106953
         ],
-        "run_mean_std": 0.000858256718476946,
-        "tolerance": 0.7037558718692355
+        "run_mean_std": 0.001557512434659543,
+        "tolerance": 0.7037380730268973
       }
     },
     "Vibe-Repose-BigCubeFloor-ImgFeat-Ext": {
       "identity": {
         "checkpoint_sha256": "fea77d9d31f7ed5f57158c64b24d6861dd29cbf3aa22e4b67fad079fdb89c0b0",
-        "inputs_sha256": "f6b7dc635802a098aa2cdc6c9ee3da856c68e75b90b787258c576fbe03e9c2cf",
+        "inputs_sha256": "d849bce25906f2bee5e112f3480230da256292c1ef79ded1486422b4f12b0345",
         "cases_sha256": "72973a35bc2aa59ed69d66ae4ea9d2e6d66fe28c0e5d0ed8c3f737d00d353b4f",
         "case_count": 768
       },
       "summary": {
-        "mean": 87.22022842886896,
+        "mean": 85.12218277099213,
         "run_means": [
-          87.57838606302903,
-          87.38504290387816,
-          87.2613115605139,
-          87.09032703887108,
-          86.78607457805265
+          85.61400474736244,
+          84.9268005183864,
+          84.79108939564078,
+          84.64343969650629,
+          85.63557949706471
         ],
-        "run_mean_std": 0.3010367349209497,
-        "tolerance": 1.7444045685773792
+        "run_mean_std": 0.4696959213112875,
+        "tolerance": 1.7024436554198425
       }
     },
     "Vibe-Uolm-ImgFeat-Ext": {
       "identity": {
         "checkpoint_sha256": "b603f2ff790257858facfdb46987dea608923b4614f329add7b064427709e6a9",
-        "inputs_sha256": "7598b7817463909e5b476e4ffcbf162945c34c28b90fa3a2b8fdfbb0c3aae760",
+        "inputs_sha256": "bb91eb742e3cc4c838588950689c6c2dd05bd91415dd95c4b5a3b461e1f06d88",
         "cases_sha256": "1780c16f097c8a6a98881ba6ed00ed333d39aa5f84bb9f145120b3d9d3a70180",
         "case_count": 768
       },
       "summary": {
-        "mean": 77.14976569164962,
+        "mean": 78.59313974936376,
         "run_means": [
-          77.31505658001697,
-          77.07355543458107,
-          77.22436292222604,
-          77.02343331993082,
-          77.11242020149318
+          78.60773413541028,
+          78.60411096079042,
+          78.54579731964623,
+          78.59011145641853,
+          78.61794487455336
         ],
-        "run_mean_std": 0.11837269707212549,
-        "tolerance": 1.5429953138329924
+        "run_mean_std": 0.028280443904034253,
+        "tolerance": 1.5718627949872752
       }
     }
   }
