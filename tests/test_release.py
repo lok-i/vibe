@@ -196,3 +196,42 @@ def test_export_release_refuses_a_named_checkpoint(monkeypatch):
     cfg = ex.ExportConfig(release=True, checkpoint_file="x.pt")
     with pytest.raises(ValueError, match="--release cannot be combined"):
         ex._resolve_checkpoint(cfg, "Vibe-Dodge-ConeFast-ImgFeat-Ext", "exp")
+
+
+def test_evaluate_release_routes_vibe_release_and_renderer(monkeypatch):
+    from mjlab.tasks.registry import load_env_cfg
+
+    from vibe import release
+
+    seen = {}
+    monkeypatch.setattr(release._evaluate, "main",
+                        lambda argv, package, configure: seen.update(
+                            argv=argv, package=package, configure=configure))
+    release.evaluate_release(["Vibe-Uolm-ImgFeat-Ext", "--render-backend", "optix",
+                              "--num-envs", "256"])
+    assert seen["package"] == "vibe"
+    assert seen["argv"] == ["Vibe-Uolm-ImgFeat-Ext", "--num-envs", "256"]
+    cfg = load_env_cfg("Vibe-Uolm-ImgFeat-Ext", play=True)
+    seen["configure"](cfg)
+    assert cfg.render_backend == "optix"
+    release.evaluate_release(["--num-envs", "256"])
+    assert seen["configure"] is None
+
+
+def test_packaged_reference_covers_every_released_actor():
+    """vibe-evaluate-release's default: v0.1.3 stack, Warp, 256 worlds x 3 seeds x 5 runs."""
+    import json
+    from importlib.resources import files
+
+    from orcs.cli.evaluate_release import evaluation_protocol
+
+    from vibe import release
+
+    reference = json.loads(files("vibe").joinpath("release_returns.json").read_text())
+    manifest = release.release_manifest()
+    assert reference["status"] == "passed"
+    assert reference["release"] == manifest["revision"]
+    assert set(reference["tasks"]) == set(manifest["models"])
+    assert reference["protocol"] == evaluation_protocol(256)
+    for task in reference["tasks"].values():
+        assert len(task["summary"]["run_means"]) == 5

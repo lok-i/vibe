@@ -45,6 +45,12 @@ A knob varied between runs of one task is a flag, not a token. Both are recorded
 | flag | varies | default |
 |---|---|---|
 | `--env.img-encoder <hf-id>` | the frozen backbone, rebinding both image terms at once ([encoders](#encoders)) | Theia-tiny |
+| `--env.render-backend optix` | camera renderer on train, play and export-agent; PerLoco's scanner traces with it too (driver R590+) | `warp` |
+| `--env.sim.deterministic True` | bit-repeatable physics for one GPU model, world count, software stack and seed set | off |
+| `--env.sim.nccdmax N` | per-world CCD rows for mesh contacts (train) | ORCS: `ORCS_NCCDMAX`, 64 |
+| `--env.visual-dr.lighting True` | native startup diffuse/ambient variation (train only) | off |
+| `--env.visual-dr.floor-material True` / `--env.visual-dr.floor-textures True` | native startup plane-floor variation (Repose/Uolm; excludes rooms and generated terrain) | off |
+| `--agent.amp-dtype bfloat16` | actor/critic autocast — a deprecated diagnostic; gate on `Diagnostics/logp_drift_mb0` ([metrics](metrics.md)) | off |
 | `--agent.drop-query-rows q_proprio` | which extractor attention rows exist (z stays 128-d) | none dropped |
 | `--num-envs 27` (play, `OmRe`) | fills all 9 terrain tiles | |
 
@@ -65,10 +71,26 @@ train Vibe-Dodge-ConeFast-ImgFeat-Ext --env.scene.num-envs 4096 \
   --agent.max-iterations 15000
 ```
 
-> **bf16.** The released Repose and Uolm runs also passed `--agent.amp-dtype bfloat16`, on an
-> RTX 5090. It holds there only: on a 3090 or L40S, `Diagnostics/logp_drift_mb0` sits near
-> 1e-1 instead of 1e-3 ([metrics](metrics.md)) and reward stalls below the fp32 run. Leave it
-> off unless that key stays low on your card.
+Repose's critic is the released 534-input layout: it omits `robot_root_pos_env` and
+`object_id`, which the shared critic gained after the release. Checkpoints from
+v0.1.2–0.1.3 (538 inputs) load actor-only; a full resume fails on the critic shape.
+
+To compare against the released Repose run (`vbp/repose/011pgzbh`), keep its recipe:
+
+```bash
+train Vibe-Repose-BigCubeFloor-ImgFeat-Ext --env.scene.num-envs 4096 --agent.seed 42 \
+  --agent.num-steps-per-env 24 --agent.max-iterations 60000 --agent.save-interval 2000 \
+  --env.commands.motion.init-phase-anneal-iterations 50000 [--env.render-backend optix]
+```
+
+Use `--agent.max-iterations 2 --agent.logger tensorboard` for a bounded preflight. A
+capped comparison keeps the 50,000-iteration anneal so the early curriculum matches.
+Physics, renderer and camera DR changes can still change trajectories.
+
+`vibe-evaluate-release [TASK] [--render-backend optix]` checks every released actor's
+complete-episode returns (play configuration, 256 worlds × 3 seeds) against the packaged
+reference `src/vibe/release_returns.json`, recorded on v0.1.3 with Warp. The band is
+`max(3σ, 2%, 0.1)`; the renderer used is recorded in the report.
 
 ## encoders
 

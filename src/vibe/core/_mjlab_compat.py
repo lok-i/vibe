@@ -2,14 +2,14 @@
 
 | patch | why | inert when |
 |---|---|---|
-| `_patch_play_init_agent` | `--agent auto`, `initial`, `release` on play | `--agent zero`, `random`, `trained` |
+| `_patch_train_entry` | retired `VIBE_*` variables fail before training starts | none set |
+| `_patch_play_init_agent` | `--agent auto`, `initial`, `release` and `--env.render-backend` on play | `--agent zero`, `random`, `trained` |
 | `_patch_play_attn_viewer` | viser play gets the attention overlay, camera director and recorder | no head cam / no extractor (panel not built) |
-| `_patch_put_data_nccdmax` | caps mujoco_warp's CCD scratch per world (`VIBE_NCCDMAX`, default 64) | the caller passes `nccdmax` itself |
 | `_patch_inductor_tf32` | one tf32 API, so Inductor does not crash on the mix | without `--agent.torch-compile-mode` (besides the precision call) |
-| `_patch_amp_env_override` | `VIBE_AMP=bfloat16` sets the agent amp dtype, play included | `VIBE_AMP` unset |
 | `_patch_variant_scene_indexing` | a camera on a variant scene left every entity at body id -1 | the scene spec is not stale |
 
-ORCS owns multi-clip handling, initial-agent execution, mesh warnings and viewer defaults.
+ORCS owns multi-clip handling, initial-agent execution, mesh warnings, viewer defaults
+and the CCD workspace cap (`--env.sim.nccdmax`, then `ORCS_NCCDMAX`).
 ViBe extends the parent's play choices and delegates execution after resolving its checkpoint.
 """
 
@@ -30,10 +30,9 @@ def apply() -> None:
         return
     _APPLIED = True
     _patch_play_init_agent()
+    _patch_train_entry()
     _patch_play_attn_viewer()
-    _patch_put_data_nccdmax()
     _patch_inductor_tf32()
-    _patch_amp_env_override()
     _patch_variant_scene_indexing()
 
 
@@ -74,51 +73,6 @@ def _patch_variant_scene_indexing() -> None:
 
     initialize._vibe_variant_ids = True  # type: ignore[attr-defined]
     Scene.initialize = initialize
-
-
-def _patch_amp_env_override() -> None:
-    """``VIBE_AMP=bfloat16`` sets the agent's amp dtype on every entry point.
-
-    ``play`` discards every agent-cfg override (``scripts/play.py``:
-    ``del remaining_args, agent_cfg``), so ``--agent.amp-dtype`` reaches ``train`` but
-    never ``play`` — which is exactly where you want to watch what reduced precision
-    does to a frozen WBC. One env var covers play, train and the bench::
-
-        VIBE_AMP=bfloat16 play <task> --viewer native --agent initial
-
-    Rebound on the importing modules too: the scripts do ``from ... import
-    load_rl_cfg``, so patching only the registry would miss them.
-    """
-    import os
-
-    dtype = os.environ.get("VIBE_AMP") or None
-    if dtype is None:
-        return
-
-    import functools
-
-    import mjlab.tasks.registry as _registry
-
-    _orig = _registry.load_rl_cfg
-
-    @functools.wraps(_orig)
-    def load_rl_cfg(*args, **kwargs):
-        cfg = _orig(*args, **kwargs)
-        if not hasattr(cfg, "amp_dtype"):
-            raise TypeError(
-                f"VIBE_AMP={dtype} but {type(cfg).__name__} has no `amp_dtype` field "
-                "(only VibeRunnerCfg declares it)."
-            )
-        cfg.amp_dtype = dtype
-        print(f"[vibe] VIBE_AMP: agent amp_dtype = {dtype}")
-        return cfg
-
-    _registry.load_rl_cfg = load_rl_cfg
-    for name in ("mjlab.scripts.play", "mjlab.scripts.train"):
-        try:
-            importlib.import_module(name).load_rl_cfg = load_rl_cfg  # type: ignore[attr-defined]
-        except Exception as exc:  # noqa: BLE001
-            print(f"[vibe] VIBE_AMP not applied to {name}: {exc}")
 
 
 def _patch_inductor_tf32() -> None:
@@ -182,44 +136,6 @@ def _patch_play_attn_viewer() -> None:
     play.ViserPlayViewer = AttnViserPlayViewer
 
 
-def _patch_put_data_nccdmax() -> None:
-    """Bound mujoco_warp's CCD workspace — the VRAM whale for mesh scenes.
-
-    mjwarp sizes its GJK/EPA + multiccd scratch arrays by ``naccdmax`` rows
-    (~6.8 KB/row at ccd_iterations=50), and ``naccdmax`` silently defaults to
-    ``nconmax * nworld`` because mjlab's ``Simulation._finish_init`` never
-    passes ``nccdmax``. Only mesh-pair candidate contacts consume CCD rows,
-    so for the omni-object scenes (nconmax=150+, 12k worlds) the default
-    allocates tens of GB of workspace that box/capsule contacts never touch.
-
-    Wrap ``put_data`` to cap CCD rows per world at ``VIBE_NCCDMAX`` (default
-    64, clamped to nconmax). Undershoot is loud, not silent: mjwarp printf's
-    "CCD overflow - please increase naccdmax" to stderr and drops the
-    contact — watch run logs and raise the env var if it appears.
-    """
-    import functools
-    import os
-
-    import mujoco_warp as mjwarp
-
-    if getattr(mjwarp.put_data, "_vibe_nccdmax", False):
-        return
-    _orig = mjwarp.put_data
-
-    @functools.wraps(_orig)
-    def put_data(*args, **kwargs):
-        nconmax = kwargs.get("nconmax")
-        if (nconmax is not None
-                and kwargs.get("nccdmax") is None
-                and kwargs.get("naccdmax") is None):
-            nccdmax = int(os.environ.get("VIBE_NCCDMAX", "64"))
-            kwargs["nccdmax"] = min(nccdmax, nconmax)
-        return _orig(*args, **kwargs)
-
-    put_data._vibe_nccdmax = True  # type: ignore[attr-defined]
-    mjwarp.put_data = put_data
-
-
 def _patch_play_init_agent() -> None:
     """Resolve ViBe's auto/release agents, then use ORCS's play implementation.
 
@@ -248,12 +164,21 @@ def _patch_play_init_agent() -> None:
     # a class-body annotation is a string here, and cannot name a local).
     _agents = get_args(get_type_hints(_OrigPlayConfig)["agent"])
     _agents = tuple(dict.fromkeys(("auto", *_agents, "initial", "release")))
+    # `env` widens to ViBe's overrides (adds `--env.render-backend`); every play path,
+    # ORCS's `initial` included, applies it through `cfg.env.apply_to`.
+    from vibe.core.env_cfgs import VibeEnvironmentOverrides
+
     PlayConfig = make_dataclass(
-        "PlayConfig", [("agent", Literal[_agents], field(default="auto"))],
+        "PlayConfig", [("agent", Literal[_agents], field(default="auto")),
+                       ("env", VibeEnvironmentOverrides,
+                        field(default_factory=VibeEnvironmentOverrides))],
         bases=(_OrigPlayConfig,), frozen=True)
 
     def run_play(task_id: str, cfg):
         from vibe import release
+        from vibe.core.paths import reject_retired_variables
+
+        reject_retired_variables()
 
         requested = cfg.agent
         named = [s for s in _CKPT_SOURCES if getattr(cfg, s, None)]
@@ -278,3 +203,23 @@ def _patch_play_init_agent() -> None:
 
     play.PlayConfig = PlayConfig
     play.run_play = run_play
+
+
+def _patch_train_entry() -> None:
+    """Retired variables fail before training starts; play and export check their own."""
+    import functools
+
+    from vibe.core.paths import reject_retired_variables
+
+    train = importlib.import_module("mjlab.scripts.train")
+    if getattr(train.run_train, "_vibe_retired_check", False):
+        return
+    original = train.run_train
+
+    @functools.wraps(original)
+    def run_train(*args, **kwargs):
+        reject_retired_variables()
+        return original(*args, **kwargs)
+
+    run_train._vibe_retired_check = True  # type: ignore[attr-defined]
+    train.run_train = run_train

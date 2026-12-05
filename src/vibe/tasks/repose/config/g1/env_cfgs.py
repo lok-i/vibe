@@ -147,6 +147,10 @@ def apply_color_relabel(cfg: ManagerBasedRlEnvCfg) -> ManagerBasedRlEnvCfg:
 # Obs layout
 # ---------------------------------------------------------------------------
 
+RELEASED_CRITIC_EXCLUDES = ("robot_root_pos_env", "object_id")
+"""Shared-critic terms Repose omits; its critic is the released 534-input layout."""
+
+
 def _aug_obs(cfg: ManagerBasedRlEnvCfg, extero: str) -> None:
     """3-stream obs: policy (frozen WBC input) / augmentation (task) / critic.
 
@@ -170,6 +174,10 @@ def _aug_obs(cfg: ManagerBasedRlEnvCfg, extero: str) -> None:
         cfg.observations[oc.CAMERA_GROUP] = oc.camera_group(ctx)
     for grp in cfg.observations.values():
         grp.terms.pop("object_goal_pos", None)
+    # The critic keeps the released colour-task layout: odometry and roster identity
+    # (a one-object roster here) joined the shared critic after the release.
+    for name in RELEASED_CRITIC_EXCLUDES:
+        cfg.observations["critic"].terms.pop(name)
 
 
 # ---------------------------------------------------------------------------
@@ -394,7 +402,7 @@ def g1_repose_cube_env_cfg(
 
     # LAST, and after the play overrides on purpose: this adds a FIELD, never a
     # term or an event, so it cannot change what the play invariant sees.
-    return with_vision_knobs(cfg)
+    return with_vision_knobs(cfg, play=play)
 
 
 def _play_overrides(cfg: ManagerBasedRlEnvCfg) -> None:

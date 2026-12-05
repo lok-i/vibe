@@ -48,6 +48,23 @@ def _walk_up() -> Path:
     )
 
 
+RETIRED_VARIABLES = {
+    "VIBE_RENDER_BACKEND": "--env.render-backend {warp,optix} on train, play and export-agent",
+    "VIBE_NCCDMAX": "--env.sim.nccdmax N on train, or ORCS_NCCDMAX",
+    "VIBE_AMP": "--agent.amp-dtype on train (deprecated diagnostic)",
+}
+"""Variables that once changed a run. Set (non-empty), they fail instead of being ignored."""
+
+
+def reject_retired_variables() -> None:
+    """Raise if a retired variable is set, naming its visible replacement."""
+    found = [name for name in RETIRED_VARIABLES if os.environ.get(name)]
+    if found:
+        lines = "\n".join(f"  {name}: use {RETIRED_VARIABLES[name]}" for name in found)
+        raise RuntimeError(f"Retired ViBe environment variables are set:\n{lines}\n"
+                           "Unset them; see docs/environment.md.")
+
+
 VIBE_ROOT: Path = _env("VIBE_ROOT") or _walk_up()
 DATA_ROOT: Path = _env("VIBE_DATA_ROOT") or VIBE_ROOT / "data"
 DEPS_ROOT: Path = _env("VIBE_DEPS_ROOT") or VIBE_ROOT / "dependencies"
@@ -94,32 +111,19 @@ def lfs_include() -> list[str]:
     """Globs, relative to the `retargeted_motions` checkout, of every blob a vibe task reads.
 
     Derived, never listed: repose from the `G1_REPOSE_*` roots above, uolm from ORCS's
-    own roster resolver (`get_motion_files_for_objects`, at its object + exclude lists).
-    That resolver reads only `metadata.json`, which is not LFS, so it runs on a
-    pointer-only checkout — which is what lets `sync_data.sh` fetch the ~0.1 GB the
-    rosters name instead of the whole 3.8 GB dataset. `*.npz` only: the per-clip mp4s
-    and csvs are ~90% of the bytes and no runtime reads them.
+    public metadata-only roster resolver (`orcs.core.data.retargeted.lfs_include`). It
+    reads only `metadata.json`, which is not LFS, so it runs on a pointer-only checkout
+    without mjlab or task registration — which is what lets `sync_data.sh` fetch the
+    ~0.1 GB the rosters name instead of the whole 3.8 GB dataset. `*.npz` only.
 
-    Run it as a FILE (`python src/vibe/core/paths.py --lfs-include`), never `-m`: on a
-    pointer tree `import vibe` raises (repose registration loads a clip), and `-m` imports
-    the package first. As a file only mjlab's entry-point scan imports vibe, and that scan
-    catches — so the resolve survives the very state it exists to get out of.
+    Run it as a FILE (`python src/vibe/core/paths.py --lfs-include`), never `-m`: `-m`
+    imports the vibe package, whose task registration loads clips a pointer tree lacks.
     """
-    bind_orcs()  # before mjlab: its scan is what imports orcs
-    import mjlab  # noqa: F401 — mjlab before orcs (CLAUDE.md, the import-order trap)
-    from orcs.tasks.uolm.env_cfg import (
-        _DEFAULT_OBJECT_NAMES,
-        _EXCLUDE_MOTIONS,
-        _G1_DATASETS_ROOT,
-    )
-    from orcs.tasks.uolm.mdp.demo_loader import get_motion_files_for_objects
+    from orcs.core.data.retargeted import lfs_include as orcs_lfs_include
 
     root = DATA_ROOT / "retargeted_motions"
-    _, uolm = get_motion_files_for_objects(
-        list(_DEFAULT_OBJECT_NAMES), _G1_DATASETS_ROOT, list(_EXCLUDE_MOTIONS))
     repose = [*G1_REPOSE_BIG_CUBE_FLOOR_DATASET, G1_REPOSE_SMALL_CUBE_TABLE_DATASET]
-    return ([f"{d.relative_to(root)}/**/*.npz" for d in repose]
-            + sorted({f"{Path(f).parent.relative_to(root)}/*.npz" for f in uolm}))
+    return [f"{d.relative_to(root)}/**/*.npz" for d in repose] + orcs_lfs_include(root)
 
 
 def _main() -> None:

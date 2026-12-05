@@ -23,3 +23,4 @@ class VibeOnPolicyRunner(MjlabOnPolicyRunner):
         registry_name: str | None = None,
     ) -> None:
         super().__init__(env, train_cfg, log_dir, device)
+

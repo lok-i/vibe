@@ -1,26 +1,21 @@
 [project]
 name = "vibe"
-version = "0.1.3"
+version = "0.2.0.dev0"
 description = "Visual Behavior adaptation — vision-only whole-body control for humanoids"
 readme = "readme.md"
-# 3.11, not 3.10: vibe hard-imports orcs, and orcs needs `tomllib` from stdlib.
-requires-python = ">=3.11"
+# Python 3.12 supports the published warp-optix wheels.
+requires-python = ">=3.12,<3.13"
 license = "BSD-3-Clause"
-license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
+license-files = ["LICENSE", "LICENSES/*", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Lokesh Krishna", email = "lkrajan@usc.edu" }]
 dependencies = [
-    # The validated simulator stack, pinned exactly and in lockstep with orcs.
-    # mjlab pins rsl-rl-lib with `==`, so a floor here resolves a newer mjlab that
-    # rips out the rsl_rl fork; and 1.6 renders the skybox into sensor cameras,
-    # which moves the head cam's input distribution out from under every trained
-    # vision checkpoint. Bump only together with orcs — see docs/setup.md.
-    "mjlab==1.4.0",
-    "mujoco==3.8.1",
-    "mujoco-warp==3.8.1",
-    "warp-lang==1.13.0",
-    # mjlab leaves its viewer uncapped (`mjviser>=0.0.14`); 0.0.17 needs `mujoco-core`
-    # 4.x, which installs into the same `mujoco` package as 3.8.1. 0.0.14 = validated.
-    "mjviser==0.0.14",
+    # Simulator source checkouts and the reviewed mjlab patch are owned by deps.lock.
+    "mjlab==1.6.0+orcs.20261202",
+    "mujoco-core[rendering]==4.1.0",
+    "mujoco-warp==4.1.0",
+    "warp-lang==1.20.0",
+    # The viewer must match the one MuJoCo distribution: 0.0.17 = `mujoco-core` 4.x.
+    "mjviser==0.0.17",
     # Capped, not just floored: rsl_rl's WandbLogWriter passes the legacy
     # `Settings(start_method=...)`, which 0.29 turned from a deprecation warning
     # into a hard pydantic `extra_forbidden`. mjlab asks only for >=0.22.3, so a
@@ -30,6 +25,8 @@ dependencies = [
     "einops",
     "joblib",                    # GRAIL motion staging through orcs
     "omegaconf",
+    "torch==2.15.0",
+    "torchvision==0.29.2",
     "transformers==4.57.6",   # frozen vision backbones (vibe.encoders.zoo)
     # numpy/torch come with mjlab; mocke, rsl_rl and orcs are git deps owned by
     # deps.lock, never listed here.
@@ -43,7 +40,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"vibe" = ["release.json"]
+"vibe" = ["release.json", "release_returns.json"]
 "vibe.export.encoder" = ["*.yaml"]
 
 # mjlab imports this module at startup, which registers every task.
@@ -54,8 +51,11 @@ vibe = "vibe"
 export-agent = "vibe.export.agent.export_onnx:main"
 export-encoder = "vibe.export.encoder.export_onnx:main"
 vibe-download-released-models = "vibe.release:main"
+vibe-evaluate-release = "vibe.release:evaluate_release"
 
 [project.optional-dependencies]
+optix = ["warp-optix==0.3.0"]
+perloco = ["orcs[perloco]"]
 dev = ["pytest>=8.0", "ruff>=0.4"]
 deploy = ["onnx", "onnxruntime"]
 
@@ -64,10 +64,17 @@ deploy = ["onnx", "onnxruntime"]
 # extras vibe does not install (onnxruntime), and their basenames collide.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-norecursedirs = ["dependencies", "data", ".venv"]
+# tests/gpu is opt-in: `pytest tests/gpu` (options in tests/conftest.py).
+norecursedirs = ["dependencies", "data", ".venv", "gpu"]
 
 [tool.ruff]
 src = ["src"]
 indent-width = 4
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B"]
+
+[tool.raven]
+prep = "bash scripts/setup/sync_deps.sh --deploy --optix && . .venv/bin/activate && bash scripts/setup/sync_data.sh"
+check = ".venv/bin/python -c 'import mjlab; from mjlab.tasks.registry import list_tasks; t = [x for x in list_tasks() if x.startswith(\"Vibe-\")]; assert len(t) >= 12, t'"
+env = { WANDB_ENTITY = "vbp", XDG_DATA_HOME = "$PWD/.xdg" }  # vbp team; per-slot asset cache
+fingerprint = "git rev-parse HEAD; for d in dependencies/*/; do git -C \"$d\" rev-parse HEAD; done"

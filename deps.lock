@@ -19,7 +19,6 @@
         "sha": "b50fb6d11e7616598dec8b444e88c55b559ec87b",
         "path": "dependencies/mocke",
         "pip_install": true,
-        "pip_no_deps": true,
         "lfs": false
     },
     "rsl_rl": {
@@ -31,10 +30,30 @@
     },
     "orcs": {
         "url": "https://github.com/lok-i/orcs.git",
-        "sha": "d9ac1424e42cad6d777f866ade30bea5c3f020fc",
+        "sha": "77b3196d01e39fa53bb8d3f96f8933b4e461eb49",
         "path": "dependencies/orcs",
         "pip_install": true,
-        "pip_no_deps": true,
         "lfs": false
+    },
+    "mjlab": {
+        "url": "https://github.com/mujocolab/mjlab.git",
+        "sha": "a982b2105607524dd5f3567e12ae6cbc325113de",
+        "path": "dependencies/mjlab",
+        "pip_install": true,
+        "lfs": false,
+        "patches": [
+            "dependencies/orcs/patches/mjlab_core.patch",
+            "patches/mjlab_rendering.patch"
+        ]
+    },
+    "mujoco_warp": {
+        "url": "https://github.com/google-deepmind/mujoco_warp.git",
+        "sha": "f102bd8578f182d8352fe251d4102dfaacfeaf5c",
+        "path": "dependencies/mujoco_warp",
+        "pip_install": true,
+        "lfs": false,
+        "patches": [
+            "patches/mujoco_warp_optix.patch"
+        ]
     }
 }

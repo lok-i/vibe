@@ -9,9 +9,10 @@ import tomllib
 from importlib import metadata
 from pathlib import Path
 
+from packaging.requirements import Requirement
+
 REPO = Path(__file__).resolve().parents[1]
 SETUP = REPO / "scripts/setup"
-ORCS_SHA = "d9ac1424e42cad6d777f866ade30bea5c3f020fc"  # v0.1.1 + mjviser pin
 
 
 def test_setup_scripts_parse() -> None:
@@ -24,11 +25,26 @@ def test_setup_scripts_parse() -> None:
         subprocess.run(["bash", "-n", str(SETUP / name)], check=True)
 
 
-def test_orcs_pin_is_v011_hotfix() -> None:
+def test_simulator_sources_and_manifests_agree() -> None:
     lock = json.loads((REPO / "deps.lock").read_text())
-    assert lock["orcs"]["sha"] == ORCS_SHA
-    assert lock["orcs"]["pip_install"] is True
-    assert lock["orcs"]["pip_no_deps"] is True
+    for name in ("orcs", "mjlab", "mujoco_warp", "rsl_rl"):
+        assert len(lock[name]["sha"]) == 40
+        assert lock[name]["pip_install"] is True
+        assert not lock[name].get("pip_no_deps"), "Dependencies must co-resolve"
+    assert lock["mjlab"]["patches"]
+    manifests = [tomllib.loads((root / "pyproject.toml").read_text())["project"]
+                 for root in (REPO, REPO / "dependencies/orcs")]
+    requirements = [{r.name: r for r in map(Requirement, m["dependencies"])}
+                    for m in manifests]
+    for name in ("mjlab", "mujoco-core", "mujoco-warp", "warp-lang"):
+        # ViBe owns exact selections; ORCS declares the API range it accepts.
+        selected, = requirements[0][name].specifier
+        assert selected.operator == "=="
+        assert selected.version in requirements[1][name].specifier
+    constraints = set((REPO / "requirements.lock").read_text().splitlines())
+    for requirement in manifests[0]["dependencies"]:
+        if "==" in requirement and not requirement.startswith(("mjlab==", "mujoco-warp==")):
+            assert requirement.replace("[rendering]", "") in constraints
 
 
 def test_vibe_installs_orcs_grail_staging_dependency() -> None:
@@ -37,34 +53,25 @@ def test_vibe_installs_orcs_grail_staging_dependency() -> None:
 
 
 def test_viewer_pin_keeps_one_mujoco() -> None:
-    """An uncapped mjviser installs `mujoco-core` 4.x over the pinned `mujoco`."""
+    """The viewer pin must match the single installed MuJoCo distribution."""
     import mujoco
     import pytest
 
     project = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]
-    pins = dict(r.split("==") for r in project["dependencies"] if "==" in r)
-    assert pins["mjviser"] == metadata.version("mjviser") == "0.0.14"
-    assert mujoco.__version__ == pins["mujoco"]
+    pins = {r.name: r.specifier for r in map(Requirement, project["dependencies"])}
+    assert metadata.version("mjviser") in pins["mjviser"]
+    assert mujoco.__version__ in pins["mujoco-core"]
     with pytest.raises(metadata.PackageNotFoundError):
-        metadata.distribution("mujoco-core")
+        metadata.distribution("mujoco")
 
 
-def test_setup_requires_vibes_active_local_venv() -> None:
-    common = (SETUP / "_common.sh").read_text()
-    deps = (SETUP / "sync_deps.sh").read_text()
-
-    assert 'local venv="$REPO_ROOT/.venv"' in common
-    assert "uv venv --prompt vibe" in common
-    assert "source .venv/bin/activate" in common
-    assert "PIP_CMD=(uv pip)" in common
-    assert "DEPS_PIP_CMD" not in common
-    assert '${VIRTUAL_ENV:-$REPO_ROOT/.venv}' not in common
-    assert "use_venv create" not in deps
-
-
-def test_sync_without_activation_stops_before_installing() -> None:
+def test_sync_rejects_an_unrelated_active_environment(tmp_path) -> None:
+    other = tmp_path / "other-env"
+    other.mkdir()
+    sentinel = other / "pyvenv.cfg"
+    sentinel.write_text("unrelated environment\n")
     env = os.environ.copy()
-    env.pop("VIRTUAL_ENV", None)
+    env["VIRTUAL_ENV"] = str(other)
     result = subprocess.run(
         ["bash", str(SETUP / "sync_deps.sh")],
         env=env,
@@ -73,8 +80,9 @@ def test_sync_without_activation_stops_before_installing() -> None:
     )
 
     assert result.returncode == 1
-    assert "Vibe" in result.stdout
-    assert "source .venv/bin/activate" in result.stdout
+    assert "another environment is active" in result.stdout
+    assert "[ FETCH" not in result.stdout and "[ENV] installer" not in result.stdout
+    assert sentinel.read_text() == "unrelated environment\n"
 
 
 def test_vibe_does_not_run_orcs_top_level_sync_scripts() -> None:
@@ -84,3 +92,22 @@ def test_vibe_does_not_run_orcs_top_level_sync_scripts() -> None:
     assert "orcs/scripts/setup/sync_deps.sh" not in deps + data
     assert "orcs/scripts/setup/sync_data.sh" not in deps + data
     assert "orcs/scripts/setup/sync_dependencies.sh" not in deps + data
+
+
+def test_data_staging_resolves_without_mjlab_or_task_registration() -> None:
+    """Sparse LFS staging must work on a pointer-only checkout: metadata only."""
+    import sys
+
+    code = (
+        "import runpy, sys; sys.argv = ['paths.py', '--lfs-include']; "
+        "runpy.run_path('src/vibe/core/paths.py', run_name='__main__'); "
+        "heavy = sorted(m for m in sys.modules "
+        "if m.split('.')[0] == 'mjlab' or m.startswith('vibe.tasks')); "
+        "assert not heavy, heavy"
+    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=REPO,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    globs = [line.split(" ", 1)[1] for line in result.stdout.splitlines()
+             if line.startswith("include ")]
+    assert globs and all(g.endswith("*.npz") for g in globs)

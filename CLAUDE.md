@@ -40,6 +40,7 @@ A layout change ships a new metric key rather than a silent behavior change.
 | `docs/architecture.md` | the policy, obs groups, aux objectives, render domain |
 | `docs/metrics.md` | the `Z*` W&B keys and the rules for reading them |
 | `docs/record.md` · `docs/export.md` | the take recorder · ONNX export |
+| `docs/environment.md` | every `VIBE_*` variable, and the retired ones |
 | `docs/roadmap.md` | what comes after v0.1.0 |
 
 Docs describe usage and design. No run result or analysis number goes in them or here.
@@ -47,7 +48,7 @@ Docs describe usage and design. No run result or analysis number goes in them or
 ## Commands
 
 ```bash
-bash scripts/setup/sync_deps.sh [--deploy]        # .venv + vibe + deps.lock code rows (--deploy: + onnxruntime)
+bash scripts/setup/sync_deps.sh [--deploy] [--optix]  # .venv + vibe + deps.lock code rows (+ onnxruntime, + OptiX)
 bash scripts/setup/sync_data.sh [MODE...]         # data rows + staged terrain; all|inhouse|omre|grail
 bash scripts/setup/sync_{deps,data}.sh --check    # verify pass alone — no network, no pip
 
@@ -56,9 +57,11 @@ train <task-id> --env.scene.num-envs 4096        # the released runs' flags: doc
 play  <task-id> --viewer native                   # agent=auto: initial (no ckpt) unless a checkpoint is named
 play  <task-id> --agent release --viewer native   # the lkrajan/vibe checkpoint (vibe/release.json)
 export-agent <task-id> --release                  # ONNX export + two-world check
+vibe-evaluate-release [TASK] [--render-backend optix]  # released actors' returns vs the packaged reference
 
 ruff check src tests [--fix]
 pytest tests/                                     # contracts, no GPU, no checkpoint, ~20 s
+pytest tests/gpu [--render-backend optix]         # opt-in: tasks, released actors, deterministic repeats
 ```
 
 uv only, Python from `.python-version`. **`deps.lock` is the pin**: bump = edit `sha`, re-run
@@ -67,11 +70,13 @@ so **vibe's lock wins**; believe `orcs.core.deps`'s import-time drift line, abov
 `mocke` (the obs/action contract the SONIC checkpoints are bit-coupled to). Never
 `pip install -e .[extra]` after a sync: it re-resolves mjlab's `rsl-rl-lib==5.2.0` over the fork.
 
-`pytest tests/` tests CONTRACTS; a real run (`play`, `export-agent --check`) tests behavior.
-Eight files: `test_release` (manifest, `--agent` union, release routing, export + clip paths),
-`test_mjlab_compat` (ORCS delegation, import order), `test_setup` (locks, pins, venv),
-`test_play_domain` (play strips reset noise), `test_dodge_cone_fast` (the released Dodge env),
-`test_export_cases`, `test_repose_scenes`, `test_vision_knobs`.
+`pytest tests/` tests CONTRACTS; `pytest tests/gpu` and `vibe-evaluate-release` test behavior.
+Ten files: `test_release` (manifest, `--agent` union, release routing, evaluation, export + clip
+paths), `test_mjlab_compat` (ORCS delegation, import order, retired variables),
+`test_setup` (locks, pins, venv, staging), `test_rendering` (backend, overrides, visual DR),
+`test_determinism` (flags, digests, capacity gate), `test_play_domain` (play strips reset noise),
+`test_dodge_cone_fast` (the released Dodge env), `test_export_cases`, `test_repose_scenes`
+(scenes, the released critic), `test_vision_knobs`. `tests/gpu/harness.py` is the one GPU helper.
 
 ## Layout
 

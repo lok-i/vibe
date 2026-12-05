@@ -94,3 +94,38 @@ def test_film_recenter_is_play_only(task: str) -> None:
     """
     assert load_env_cfg(task, play=True).commands["motion"].film_recenter
     assert not load_env_cfg(task, play=False).commands["motion"].film_recenter
+
+
+RELEASED_CRITIC = (
+    "command", "motion_anchor_pos_b", "motion_anchor_ori_b",
+    "projected_gravity", "base_ang_vel", "joint_pos", "joint_vel",
+    "base_lin_vel", "actions", "object_pos_w", "object_ori_mat6d_w",
+    "object_lin_vel_w", "object_ang_vel_w", "object_goal_ori",
+    "object_ref_pos_b", "object_ref_ori_b", "bodywise_contact_cmd",
+    "robot_root_lin_vel_cmd", "robot_root_ang_vel_cmd", "reward_vec",
+    "object_goal_color",
+)
+"""The colour task's released critic (534 inputs), in order."""
+
+
+def test_repose_critic_is_the_released_layout():
+    from dataclasses import replace
+
+    cfg = load_env_cfg("Vibe-Repose-BigCubeFloor-ImgFeat-Ext")
+    assert tuple(cfg.observations["critic"].terms) == RELEASED_CRITIC
+    assert tuple(replace(cfg).observations["critic"].terms) == RELEASED_CRITIC
+    assert not hasattr(cfg, "release_critic")
+
+
+@pytest.mark.parametrize("play", [False, True])
+@pytest.mark.parametrize("task", [t for t in list_tasks() if t.startswith("Vibe-Repose-")])
+def test_every_repose_critic_omits_the_late_shared_terms(task, play):
+    from vibe.tasks.repose.config.g1.env_cfgs import RELEASED_CRITIC_EXCLUDES
+
+    terms = load_env_cfg(task, play=play).observations["critic"].terms
+    assert not set(RELEASED_CRITIC_EXCLUDES) & terms.keys()
+
+
+def test_shared_critic_keeps_the_late_terms_outside_repose():
+    terms = load_env_cfg("Vibe-Uolm-ImgFeat-Ext").observations["critic"].terms
+    assert {"object_id", "robot_root_pos_env"} <= terms.keys()

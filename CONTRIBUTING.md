@@ -36,11 +36,32 @@
 | Scope | Check |
 |---|---|
 | Every PR | `git diff --check`; review the final diff |
-| Python | `.venv/bin/ruff check src tests`; relevant `.venv/bin/python -m pytest tests/` |
+| Python | `.venv/bin/ruff check src tests`; `.venv/bin/python -m pytest tests/` (CPU contracts) |
 | Packaging or shared dependencies | Full contract suite; inspect task registration and missing-data skips |
-| Runtime behavior | Relevant train/play checks and released-policy rollouts; export checks when affected |
+| Simulator, rendering or task runtime | `.venv/bin/python -m pytest tests/gpu` (add `--render-backend optix` on an R590+ host) |
+| Released-policy behavior | `vibe-evaluate-release` (all released actors vs the packaged reference) |
+| Determinism at production size | `pytest tests/gpu/test_gpu_repeat.py --repeat-envs 4096 --repeat-steps 1000` on the target GPU |
 | Dependency pins | `bash scripts/setup/sync_deps.sh --check`; `bash scripts/setup/sync_data.sh --check` |
 | Documentation only | Verify links, commands and examples |
 
 Add tests for meaningful contracts. Config tests do not establish rollout parity;
 state what was not checked and why. Keep detailed local evidence under `logs/`.
+
+Regenerate `requirements.lock` after syncing `deps.lock` (remove `-c` to upgrade):
+
+```bash
+uv pip compile --no-sources --python .venv/bin/python -c requirements.lock \
+  --no-emit-package vibe --no-emit-package orcs --no-emit-package drcl-sim-assets \
+  --no-emit-package mocke --no-emit-package rsl-rl-lib --no-emit-package mjlab \
+  --no-emit-package mujoco-warp --no-annotate --no-header -o requirements.lock - <<'EOF'
+-e .[dev,perloco,deploy,optix]
+-e dependencies/assets
+-e dependencies/mocke
+-e dependencies/rsl_rl
+-e dependencies/orcs
+-e dependencies/mjlab
+-e dependencies/mujoco_warp
+EOF
+```
+
+Git revisions stay in `deps.lock`; keep the file's header comment.

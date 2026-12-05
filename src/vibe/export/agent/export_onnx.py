@@ -36,7 +36,7 @@ import inspect
 import json
 import os
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -50,6 +50,8 @@ from mjlab.utils.os import get_wandb_checkpoint_path
 from mjlab.utils.torch import configure_torch_backends
 
 import vibe  # noqa: F401 — task registration
+from vibe.core.env_cfgs import VibeEnvironmentOverrides
+from vibe.core.paths import reject_retired_variables
 from vibe.export.agent import case as export_case
 from vibe.export.manifest import build_manifest, duplicate_group_aliases
 
@@ -93,6 +95,8 @@ class ExportConfig:
     """Expose the extractor attention map as a second output (free; deploy-side overlay)."""
     device: str | None = None
     log_root: str = "logs/rsl_rl"
+    env: VibeEnvironmentOverrides = field(default_factory=VibeEnvironmentOverrides)
+    """Simulation and renderer overrides, as on `play` (`--env.render-backend optix`)."""
 
 
 def _onnx_agent():
@@ -177,6 +181,7 @@ def _two_world_rollout(env, policy, steps: int, tolerance: float):
 
 def run_export(task_id: str, cfg: ExportConfig) -> None:
     """Build the env, load the checkpoint, export, verify in two worlds, write the artifacts."""
+    reject_retired_variables()
     if cfg.check or cfg.viewer != "none":
         _onnx_agent()  # fail before the env build, not after an artifact is written
     configure_torch_backends()
@@ -189,6 +194,7 @@ def run_export(task_id: str, cfg: ExportConfig) -> None:
     seed = cfg.seed if cfg.seed is not None else case.seed
 
     env_cfg = load_env_cfg(task_id, play=True)
+    cfg.env.apply_to(env_cfg)
     agent_cfg = load_rl_cfg(task_id)
     env_cfg.scene.num_envs = _NUM_ENVS  # world 0 = checkpoint, world 1 = exported ONNX
     clips = export_case.apply(env_cfg, case)
