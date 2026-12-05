@@ -128,13 +128,23 @@ def finite(value) -> None:
             finite(child)
 
 
+_CAPTURE = None  # mjlab's own graph-capture predicate, kept once
+
+
 def build_env(task: str, *, play: bool, num_envs: int, backend: str = "warp",
               deterministic: bool = False, seed: int = 42, visual_dr=None,
-              jacobian: str = "auto"):
-    """Construct a task through its registered config plus explicit run options only."""
+              jacobian: str = "auto", graphs: str = "on"):
+    """Construct a task through its registered config plus explicit run options only.
+
+    `graphs="off"` is test-only: mjlab has no public switch for CUDA graph capture."""
     import mjlab  # noqa: F401 -- task discovery before ORCS/ViBe imports
     from mjlab.envs import ManagerBasedRlEnv
+    from mjlab.sim.sim import Simulation
     from mjlab.tasks.registry import load_env_cfg
+
+    global _CAPTURE
+    _CAPTURE = _CAPTURE or Simulation._can_capture_graphs
+    Simulation._can_capture_graphs = _CAPTURE if graphs == "on" else (lambda self: False)
 
     from vibe.core.rendering import VisualDrCfg
 
@@ -180,14 +190,11 @@ def worker(spec: dict, out: Path) -> None:
 
     import torch
     import warp as wp
-    from mjlab.sim.sim import Simulation
 
     out.mkdir(parents=True, exist_ok=False)
-    if spec["graphs"] == "off":
-        Simulation._can_capture_graphs = lambda self: False
     env = build_env(spec["task"], play=False, num_envs=spec["num_envs"],
                     backend=spec["backend"], deterministic=spec["deterministic"],
-                    seed=spec["seed"], jacobian=spec["jacobian"])
+                    seed=spec["seed"], jacobian=spec["jacobian"], graphs=spec["graphs"])
     memory, stop = [], threading.Event()
 
     def sample_memory():  # device-wide, so Warp allocations count too

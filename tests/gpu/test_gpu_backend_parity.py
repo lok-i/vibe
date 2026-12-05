@@ -18,18 +18,19 @@ TASKS = (
 )
 
 
-def _capture(task: str, backend: str, num_envs: int, jacobian: str) -> dict:
-    env = harness.build_env(task, play=True, num_envs=num_envs, backend=backend,
-                            deterministic=True, jacobian=jacobian)
+def _capture(task: str, backend: str, gpu) -> dict:
+    env = harness.build_env(task, play=True, num_envs=gpu.parity_envs, backend=backend,
+                            deterministic=True, jacobian=gpu.jacobian, graphs=gpu.graphs)
     try:
         env.reset()
-        zero = torch.zeros((num_envs, env.action_manager.total_action_dim), device="cuda:0")
+        zero = torch.zeros((gpu.parity_envs, env.action_manager.total_action_dim), device="cuda:0")
         for _ in range(4):
             env.step(zero)
         return {
             "qpos": env.sim.data.qpos[:].clone(),
             "rgb": env.scene["head_cam"].data.rgb.clone(),
             "scans": [s.data.distances.clone() for s in env.scene.sensor_context.raycast_sensors],
+            "origins": env.scene.env_origins.clone(),
         }
     finally:
         env.close()
@@ -41,7 +42,7 @@ def _capture(task: str, backend: str, num_envs: int, jacobian: str) -> dict:
 def test_warp_and_optix_agree_on_real_scenes(gpu, task):
     if gpu.backend != "optix":
         pytest.skip("parity compares against OptiX: pass --render-backend optix")
-    warp, optix = (_capture(task, b, gpu.parity_envs, gpu.jacobian) for b in ("warp", "optix"))
+    warp, optix = (_capture(task, b, gpu) for b in ("warp", "optix"))
     assert torch.equal(warp["qpos"], optix["qpos"]), "physics diverged; parity is meaningless"
     diff = (warp["rgb"].float() - optix["rgb"].float()).abs()
     within = (diff <= 8).float().mean().item()
@@ -54,4 +55,8 @@ def test_warp_and_optix_agree_on_real_scenes(gpu, task):
         hit = ~miss_a
         err = (a[hit] - b[hit]).abs().max().item() if hit.any() else 0.0
         print(f"{task}: {int(hit.sum())} scan hits, max |d| {err:.2e} m")
-        assert err <= 1e-3
+        bad = (hit & ((a - b).abs() > 1e-3)).nonzero()
+        for world, *ray in bad[:10].tolist():
+            print(f"  world {world} ray {ray} origin {warp['origins'][world].tolist()}: "
+                  f"warp {a[(world, *ray)].item():.4f} optix {b[(world, *ray)].item():.4f}")
+        assert err <= 1e-3, f"{len(bad)} rays off by > 1 mm"
